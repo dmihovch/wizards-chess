@@ -16,6 +16,7 @@ The plan covers the standard chess match, piece roster and progression, Elo, fri
 | [Board rendering and animation](board-rendering.md) | Native 3D framing, asset format, picking, and capture choreography |
 | [Technical contracts](technical-contracts.md) | State ownership, move and result events, durable work, and API proposals |
 | [Implementation plan](implementation-plan.md) | Parallel workstreams, ownership, integration gates, and release checks |
+| [Gate 0 evidence](gate-0.md) | Versioned fixtures, baseline checks, and handoff for the independent implementation lanes |
 
 ## Product boundaries
 

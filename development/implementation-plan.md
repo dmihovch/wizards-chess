@@ -15,6 +15,8 @@ flowchart LR
 
 The integration lead owns this gate.
 
+The [Gate 0 evidence and handoff](gate-0.md) records the v1 contract fixtures, lane ownership, baseline checks, and decisions carried forward.
+
 - Review [recorded decisions](decisions.md) with the project owner. Publish fixture versions, lane boundaries, data ownership, and the question set carried forward.
 - Freeze player and piece identity, UCI, match revision, ply, committed event and result IDs, clock policy, and per-seat memory. Use the [technical contracts](technical-contracts.md) and [native protocol](../shared/native-protocol.md) as inputs.
 - Agree on a Google, GitHub, Discord, and future Steam identity interface. Freeze the historical migration mapping before adding release storage fields. Retain fixture isolation. [Authentication](../docs/authentication.md), [Data migration](../docs/data-migration.md)

@@ -1,6 +1,6 @@
 # Technical contracts
 
-These shapes are contract proposals for [Gate 0](implementation-plan.md#gate-0-contract-review). The current routes and response fields remain documented in the [native protocol](../shared/native-protocol.md). Freeze names and fixtures together before production consumers depend on them.
+The [Gate 0 handoff](gate-0.md) lists the version 1 match, identity, and voice packages and their fixtures. This page specifies service responsibilities and planned release endpoints. The [native protocol](../shared/native-protocol.md) documents the running development routes.
 
 ## State ownership
 
@@ -45,7 +45,8 @@ A committed move may carry the following data. A client receives the actual resu
   "to": "d6",
   "capture": {"pieceId": "black_d_pawn", "square": "d5"},
   "promotion": null,
-  "rookMove": null
+  "rookMove": null,
+  "decision": null
 }
 ```
 
@@ -87,4 +88,4 @@ The server issues authorization before any shared line. The relay looks up the a
 
 ## Contract fixtures
 
-Gate 0 should land fixtures in `shared/` for a quiet move, legal check evasion and blocked preview, standard capture, en passant, both castle directions, all promotion roles, a promotion capture, match end, reconnect with a gap, duplicate delivery, and same-revision conflicting commands. Include an ordinary trade, verified sacrifice, avoidable loss, and unknown assessment. Write the expected board, piece IDs, result, and permitted recipients for each fixture. Include separate cases for an off-turn conversation, a spoken move draft with confirmation, and different memory policies on the same match.
+The [match fixtures](gate-0-match.md) cover committed moves and captures, special moves, replay, terminal outcomes, mixed memory policies, and settlement inputs. The [identity fixtures](gate-0-identity.md) cover account proof and historical replay. The [voice fixtures](gate-0-voice.md) cover private and shared lines, stream limits, off-turn conversation, and spoken order confirmation. The [baseline checks](gate-0.md#baseline-evidence) cover the current database and desktop transport.

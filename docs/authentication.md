@@ -26,6 +26,8 @@ Use managed sign-in for Google, GitHub, and Discord. Supabase Auth is the first 
 
 Supabase distinguishes its authenticated user ID from the upstream provider ID and can link identities at the broker by verified email. Match game records by verified identity bindings. If one broker user resolves to multiple historical player IDs, keep the records separate and send the sign-in to an ownership resolution flow before granting access. Do not infer historical account ownership from broker email. Record issuer, redirect registrations, expiry, linking recovery, and provider outage behavior in the release runbook. [Supabase identities](https://supabase.com/docs/guides/auth/identities), [Supabase identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking)
 
+The offline [identity contract](../development/gate-0-identity.md) defines provider evidence, ownership resolution, and the fixture and release operation matrix. Release callback handlers and the native session store remain implementation tasks.
+
 ## Release acceptance
 
 Exercise all three providers with valid, canceled, expired, mismatched, and replayed attempts. Test simultaneous sign-ins in two app windows, account linking collisions, migrated identity ownership, fixture isolation, revoked sessions, and app restart. Repeat Windows and Linux browser handoff tests with separate accounts. Keep the Steam adapter independent of the other login paths.

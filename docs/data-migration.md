@@ -22,4 +22,4 @@ Preserve existing player accounts, verified identities, and saved games. The sou
 4. Compare row counts, invite identifiers, sampled users and positions, and the behavior of migrated Google and GitHub logins. Keep all historical records accessible through match history. Confirm the separate decision on Elo or piece-stat backfill before creating any derived history.
 5. During production cutover, stop source writes, take a final backup, repeat the import, run the reconciliation checks, then point native clients to the release service. Retain the old snapshot and binaries until the rollback window closes. Roll back on unresolved identity or match discrepancies.
 
-Implement the importer and automated reconciliation at Gate 2. The development SQLite schema is for new fixture games.
+The [identity and migration fixtures](../development/gate-0-identity.md#historical-rows) validate the row projection offline. Implement the importer and automated reconciliation at Gate 2. The development SQLite schema is for new fixture games.

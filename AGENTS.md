@@ -2,21 +2,17 @@
 
 ## Product boundaries
 
-- Use Go for authoritative chess state and Svelte with strict TypeScript for the browser.
-- Preserve standard chess legality and results in every game mode. Dialogue, trust, and animation may respond to chess events. Every committed move passes through the Go rules package.
-- Keep Elo, persistent piece trust, and per-game mood as distinct state. Make trust and personality changes traceable to game events.
-- Keep chess, dialogue generation, voice playback, and presentation independently usable. Stockfish, dialogue services, and voice services run outside the move commit path.
-- The project owner creates and directs the art. Use functional board markup or owner-provided assets and defer visual design and generated artwork.
-- Use original in-game characters, dialogue, and capture sequences. Keep book references in the design and research documents.
+- Use Odin for the native desktop client, authoritative online server, and shared game code. Use Raylib for desktop rendering. Target Windows and Linux first, then macOS.
+- Preserve standard chess legality and results. Every committed move passes through the shared rules in `shared/chess` on the server. Geometric previews remain available for pieces whose candidate moves would expose the king.
+- Keep Elo, lifetime piece trust, directed allegiance, and match mood distinct. Write traceable progression events. Apply per-seat Obliviate to lifetime progression and retain the result and Elo.
+- Keep Stockfish, dialogue, synthesis, transcription, and animation outside the move commit path. Use replaceable adapters and application-owned types.
+- Keep the project owner's art and audio workflows. Use provided assets or temporary primitives. Use original in-game characters, dialogue, and capture sequences.
 
-## Code changes
+## Engineering
 
-- Read the relevant specification from [the project guide](README.md#project-guide) before changing a system.
-- Follow the coding-standards skill when available. Prioritize correctness, safety, efficiency, and minimality.
-- Reuse the chess rules dependency for legal moves and position transitions. Add package boundaries when a feature introduces a distinct responsibility.
-- Keep Go code formatted with `gofmt`. Use explicit TypeScript function parameters and return types and keep strict checking enabled.
-- Keep handlers responsible for HTTP validation and response mapping. Keep game rules in `backend/internal/game` and browser interaction in `frontend/src`. Keep cross-stack contracts in `shared/`.
-- Keep account and match persistence behind the repository interface. Preserve conditional seat claims and revision checks when changing database adapters.
-- Keep provider credentials server-side. Use context deadlines and limit the input, output, and concurrency of external requests.
-- Write comments for invariants and non-obvious constraints. Update the relevant specification when a change affects a public contract or product rule.
-- Run `go -C backend test ./...`, `go -C backend vet ./...`, `npm --prefix frontend run check`, and `npm --prefix frontend run build` after cross-stack changes. Add targeted tests for chess or state-transition regressions when existing coverage misses them.
+- Read the relevant specification from the [project guide](README.md#project-guide). Follow the coding-standards skill when available. Update public contracts and related specs together.
+- Keep Raylib and native input in `client/`, authority and database operations in `server/`, and shared chess rules and protocol types in `shared/`.
+- Give procedure parameters and return values explicit types. Document invariants. Keep credentials server-side and apply time, input, output, and concurrency bounds to external services.
+- Keep data behind repository operations. Preserve conditional seat claims and revision checks. Introduce migration versions before altering schema used by released data.
+- Keep fixture authentication loopback-only with a dedicated development database. Production and historical data require their own paths and schema checks. Preserve historical accounts and matches through the [migration runbook](docs/data-migration.md).
+- Run the [Odin checks](README.md#checks) for native changes. Add targeted regression tests when chess rules, persistence, or revision behavior changes.

@@ -1,32 +1,19 @@
-# Deployment
+# Native build and deployment
 
-The first deployment uses one Go process, one built Svelte client served on the same origin, and a single SQLite file on persistent storage. Standard games and accounts use zero paid AI services. Use the existing [Dockerfile](../Dockerfile) to build the service and [Render Blueprint](../render.yaml) to provision it.
+The Windows and Linux releases are desktop packages. The first release service targets Linux. macOS follows once window, input, microphone, authentication handoff, packaging, and signing are verified on that platform. Steam is the primary distribution target. [Steamworks release documentation](https://partner.steamgames.com/doc/store/releasing)
 
-## Hosting cost
+## Development
 
-Render’s paid entry-level service is listed at $7 per month with 512 MB RAM. A 1 GB persistent disk adds $0.25 per month, for a baseline of $7.25 per month before any bandwidth overages, domain fees, taxes, external backups, Stockfish capacity increases, or AI traffic. Render terminates HTTPS at the public endpoint. Pricing checked December 28, 2026. [Render pricing](https://render.com/pricing), [Render persistent disk behavior](https://render.com/docs/disks)
+Use the [README commands](../README.md#run-on-linux). Create a fresh native development database. Launch two client processes with separate test sign-ins and share the match code between them. A rebuild and restart are required after editing Odin source.
 
-The container can also run on a small VPS behind an HTTPS reverse proxy. Use a persistent directory writable by container user 65532, bind the Go port to the proxy’s private interface, and serve the browser and API from the same host. [DigitalOcean Droplet pricing](https://www.digitalocean.com/pricing/droplets)
+## Planned release topology
 
-## Service configuration
+- Ship a native executable, approved assets and licenses, and any required native libraries. Provide verified optional local model downloads. Build and smoke-test each package on its target operating system.
+- Start with one small Linux instance, a TLS termination layer, persistent storage, and automated SQLite backups. Measure CPU, memory, disk I/O, and transferred audio for representative concurrent matches before selecting an instance size. Price authentication, Stockfish workers, and each paid AI call separately from the host.
+- Bind the authority service to its private listener. Expose only the versioned release protocol and registered OAuth callbacks through the HTTPS edge. Set request limits, readiness and health checks, connection deadlines, and worker caps. The current development binary accepts loopback fixtures only.
+- Use separate production credentials, database, storage paths, and configuration. Test backup restore, identity verification, reconnect, and result settlement before rollout. [Authentication](authentication.md), [Data migration](data-migration.md)
+- Move to managed PostgreSQL when write contention, backups, operational needs, or additional process instances justify it. Implement the same repository contracts and test seat ownership, optimistic revision writes, migrations, transaction ordering, rating idempotency, and job leases against both stores.
 
-Source checkout paths are relative to the Go process working directory, `backend/` when started with `go -C backend run ./cmd/server`.
+## Cost controls
 
-| Variable | Source checkout default | Hosted value |
-| --- | --- | --- |
-| `WIZARDS_CHESS_LISTEN` | `127.0.0.1:8080` | `0.0.0.0:10000` in the container |
-| `WIZARDS_CHESS_DATABASE` | Unset. Setting it selects the production database. | `/data/wizards-chess.sqlite` on a persistent disk |
-| `WIZARDS_CHESS_DEV_DATABASE` | `../var/wizards-chess.sqlite` | Unset |
-| `WIZARDS_CHESS_ORIGIN` | The browser origin for OAuth callbacks | The public HTTPS origin |
-| `WIZARDS_CHESS_WEB` | `../frontend/dist` | `/app/web` in the container |
-| `WIZARDS_CHESS_SECURE_COOKIES` | `false` for local HTTP | `true` behind HTTPS |
-
-Use separate SQLite files for development and production. Set at most one database environment variable. The first open records the file's mode. A server configured for the other mode rejects that file. HTTPS mode requires a production database. Configure at least one OAuth provider using the [authentication setup](authentication.md) to make sign-in available.
-
-Set the service health check to `/healthz`. Keep account and match requests on the same origin and preserve the browser’s Host header on the last proxy hop. A deployment restart should preserve a signed-in session and an unfinished match. Create a SQLite-consistent backup with the SQLite online backup API or CLI `.backup`, copy it to separate durable storage, and test opening it on a second instance. Monitor login failures and SQLite request latency before raising service size.
-
-## PostgreSQL migration
-
-Keep the Svelte API and Go chess package as-is. Implement the HTTP layer’s repository interface with a PostgreSQL adapter and switch SCS to its PostgreSQL store. Use versioned migrations and retain account names, provider and subject mappings, match IDs, revisions, move lists, draw claims, and creation times. Keep the conditional update on match revision and the conditional claim on the open Black seat.
-
-During a planned cutover, stop writes and export from a consistent SQLite backup. Import accounts and matches, compare row counts, and replay a sample of active and finished games. Invalidate old sessions at cutover and require players to sign in again. Run the match concurrency and account integration checks against PostgreSQL before moving traffic.
+Run paid dialogue, TTS and transcription behind per-operation budgets, per-account and deployment quotas, and provider circuit breakers. Set engine and media worker concurrency independently. Keep model downloads separate from routine game traffic. The **Local** and **Hybrid** profiles shift eligible compute to a player's machine. Shared audio still consumes server bandwidth. Measure spend by match and profile before fixing launch quotas. [Inference profiles](../development/ai-and-voice.md#inference-profiles)

@@ -1,61 +1,68 @@
 # Wizards Chess
 
-Wizards Chess is a web game about playing standard chess with a set of living pieces. Pieces will argue for moves, volunteer for sacrifices, react to captures, and build trust in a player across games. The presentation will use a 2.5D board with developer-authored assets.
+Wizards Chess is an online desktop chess game about commanding a roster of living pieces. The client and authoritative server use Odin. Raylib renders the angled board. Windows and Linux are the first release targets. macOS follows.
 
-## Repository layout
+## Repository
 
-| Directory | Contents |
+| Directory | Purpose |
 | --- | --- |
-| [frontend/](frontend/) | Svelte and TypeScript app, Vite config, and npm lockfile |
-| [backend/](backend/) | Go module, server, chess rules, and persistence |
-| [shared/](shared/) | HTTP contract used by both applications |
-| [docs/](docs/) | Game design, architecture, and deployment |
+| [client/](client/) | Native application, input, camera, models, and network client |
+| [server/](server/) | Authoritative match commands, sessions, and SQLite storage |
+| [shared/](shared/) | Chess rules, match replay, and native protocol |
+| [assets/](assets/) | Owner-supplied chess models and their license files |
+| [docs/](docs/) | Architecture, development setup, research, and migration |
+| [development/](development/) | Product specifications and parallel implementation gates |
 
-## Run locally
+## Run on Linux
 
-Requires Go 1.26 or newer, Node.js 22.12+ (22.x) or 24+, and npm.
-
-From the repository root, start the Go API.
-
-```sh
-go -C backend run ./cmd/server
-```
-
-In another terminal, install and start the Svelte client.
+Install the Odin toolchain with `vendor:raylib` and `vendor:curl`, Clang, and the Linux SQLite, curl, OpenGL, and X11 runtime libraries. This repository was built with Odin `dev-2026-11:47a5e4666`. Run from the repository root so the client can find the models.
 
 ```sh
-npm --prefix frontend ci
-npm --prefix frontend run dev
+mkdir -p build var
+odin build server -out:build/wizards-server
+odin build client -out:build/wizards-chess
+./build/wizards-server --dev var/native-dev.sqlite
 ```
 
-Open <http://127.0.0.1:5173>, enter a test username such as `player_one`, and choose **Continue as test player**. Choose **Create game**, then open the invite link in a private window or another browser and continue as `player_two`. On your turn, select any of your pieces and choose a destination with a solid outline.
+In two other terminals, launch `./build/wizards-chess`. Sign in as different test usernames, such as `player_one` and `player_two`. In the first client, create a match and copy its code. In the second, paste the code and choose **Join match**. Each client controls only its seat. To resume a match after a restart, sign in under the same test username and join using its match code.
 
-The default server uses `var/wizards-chess.sqlite` for local development. Use an existing local username to reopen that player's games. Local test accounts require a loopback connection and browser host. For GitHub and Google app registration, callback URLs, and separate production data, see [Authentication](docs/authentication.md).
+A solid green marker indicates a legal destination. An orange dashed marker indicates a move the piece could make if king safety allowed it. Right drag to rotate, scroll to zoom, and press **R** to reset. Castling, en passant, promotion, checkmate, and draw state use the shared rules package.
 
-Go can also serve the production Svelte build on the same address as the API. Run `npm --prefix frontend run build` and open <http://127.0.0.1:8080>. The [deployment guide](docs/deployment.md) covers the Docker service, estimated hosting cost, and the PostgreSQL migration path.
+The current implementation supports local development over loopback. Google, GitHub, Discord, Steam distribution, public hosting, rated results, friends, trust, and AI voice have implementation gates. Existing account and match data follow the [migration plan](docs/data-migration.md).
+
+## Windows client build
+
+With the Odin toolchain and the Windows SDK installed, run this from the repository root in PowerShell. For local development on Windows, use the [Linux server commands](#run-on-linux) inside WSL 2 and keep localhost forwarding enabled. Build and run the client from a Windows checkout. The initial headless deployment target is Linux. [WSL networking](https://learn.microsoft.com/en-us/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost)
+
+```powershell
+New-Item -ItemType Directory -Force build
+odin build client -out:build/wizards-chess.exe
+.\build\wizards-chess.exe
+```
+
+Pass the development server's port as the client's first argument if it differs from 8080. The matching server port is its optional final argument.
 
 ## Checks
 
 ```sh
-go -C backend test ./...
-go -C backend vet ./...
-npm --prefix frontend run check
-npm --prefix frontend run build
+odin test shared/chess -warnings-as-errors
+odin test server -warnings-as-errors
+odin check client -target:windows_amd64 -warnings-as-errors
+odin build client -out:build/wizards-chess -warnings-as-errors
+odin build server -out:build/wizards-server -warnings-as-errors
 ```
 
 ## Project guide
 
-| Document | Contents |
+| Document | Scope |
 | --- | --- |
-| [AGENTS.md](AGENTS.md) | Engineering instructions for this repository |
-| [Book research](docs/book-research.md) | First-book evidence and how it informs game mechanics |
-| [Game design](docs/game-design.md) | Player experience, personalities, trust, Elo, and 2.5D behavior |
-| [Architecture](docs/architecture.md) | Package boundaries, state ownership, and persistence |
-| [Authentication](docs/authentication.md) | GitHub, Google, local test accounts, and migration |
-| [HTTP API](shared/http-api.md) | Requests, authentication, and match snapshots |
-| [Chess rules and analysis](docs/chess-rules.md) | Rules baseline, move analysis, and fairness |
-| [Dialogue and voice](docs/dialogue-and-voice.md) | Provider options, recording and mixing workflow, and fallbacks |
-| [Deployment](docs/deployment.md) | Docker, affordable hosting, and migration to PostgreSQL |
-| [Roadmap](docs/roadmap.md) | Implementation order and acceptance criteria |
-
-The repository uses the [GNU Affero General Public License v3](LICENSE).
+| [Development specifications](development/README.md) | Elo, roster, trust, friends, AI, voice, native scene, and implementation gates |
+| [Game design](docs/game-design.md) | Product behavior and tabletop inspiration |
+| [Book research](docs/book-research.md) | First-book chess scene and later references |
+| [Architecture](docs/architecture.md) | Native runtime and authority boundaries |
+| [Chess rules](docs/chess-rules.md) | Legality, previews, result coverage, and future rated rules |
+| [Authentication](docs/authentication.md) | Development fixtures, Google, GitHub, Discord, and Steam |
+| [Data migration](docs/data-migration.md) | Preservation and verification of prior accounts and games |
+| [Native protocol](shared/native-protocol.md) | Development commands and response semantics |
+| [Dialogue and voice](docs/dialogue-and-voice.md) | Provider contracts and owner recording workflow |
+| [Deployment](docs/deployment.md) | Release gates, low-cost hosting, and database migration |

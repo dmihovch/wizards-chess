@@ -1,46 +1,31 @@
-# Authentication
+# Native authentication
 
-## Libraries
+## Development sessions
 
-Wizards Chess uses Go's `golang.org/x/oauth2` for authorization code exchange and PKCE with GitHub and Google. Google's adapter uses `go-oidc` to verify ID tokens and check the nonce. GitHub's adapter gets the numeric account ID from the authenticated `/user` endpoint. Both flows store OAuth state in the existing SCS session, renew the app session after sign-in, and discard provider tokens after identity verification. [Go OAuth2](https://pkg.go.dev/golang.org/x/oauth2), [go-oidc](https://pkg.go.dev/github.com/coreos/go-oidc/v3/oidc), [GitHub OAuth flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#web-application-flow), [GitHub authenticated user](https://docs.github.com/en/rest/users/users#get-the-authenticated-user), [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
+Run the server with `--dev` and a dedicated native SQLite path. Choose any fixture username of 3 to 24 lowercase letters, digits, or underscores. The server issues a session with a 24-hour expiry and associates repeat fixture sign-ins with the same account. Saved games use a match code. The development listener only binds to loopback. Native fixture storage rejects unmarked populated files.
 
-Goth's Gothic layer bundles provider and session handling. The OAuth2 and OIDC clients integrate with the project's existing SCS SQLite sessions. `mockoidc` supplies seeded users and signed ID tokens for automated callback tests. The GitHub adapter test exercises the token and profile requests with an HTTP fixture. Local browser testing uses a test username and the normal app session flow. [Goth](https://github.com/markbates/goth), [mockoidc](https://github.com/oauth2-proxy/mockoidc)
+## Release identity
 
-## Provider setup
+Offer **Sign in with Google**, **Sign in with GitHub**, and **Sign in with Discord** from the native client. Use the operating system's default browser for consent. Use provider-specific registrations and an allowlisted return to the running app. Launching the identity page is the only part of desktop sign-in that requires browser UI. The app and server own gameplay and account records. [OAuth 2.0 for Native Apps](https://www.rfc-editor.org/rfc/rfc8252), [OAuth security best practices](https://www.rfc-editor.org/rfc/rfc9700)
 
-1. Choose the browser origin, such as `https://chess.example.com`. For local OAuth integration, choose the origin the browser actually uses, such as `http://localhost:8080` when Go serves the built frontend.
-2. Create a GitHub OAuth App with the origin as its homepage URL and register the exact callback below. In Google Cloud, create a Web application OAuth client, configure the consent screen, and register the exact Google callback. Add a Google test user while the consent screen is in testing. [GitHub OAuth App registration](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app), [Google OAuth web server setup](https://developers.google.com/identity/protocols/oauth2/web-server)
-3. Set the variables in the Go server or hosting environment. Configure either provider or both. Use a dedicated production-mode SQLite file for OAuth, including when testing real providers on localhost.
-
-| Setting | Value |
+| Provider | Release verification |
 | --- | --- |
-| `WIZARDS_CHESS_ORIGIN` | The browser origin |
-| `WIZARDS_CHESS_DATABASE` | A separate production-mode SQLite path |
-| `WIZARDS_CHESS_GITHUB_CLIENT_ID`, `WIZARDS_CHESS_GITHUB_CLIENT_SECRET` | GitHub OAuth App credentials |
-| `WIZARDS_CHESS_GOOGLE_CLIENT_ID`, `WIZARDS_CHESS_GOOGLE_CLIENT_SECRET` | Google Web application OAuth credentials |
-| `WIZARDS_CHESS_SECURE_COOKIES` | `true` for HTTPS |
+| Google | Verify a trusted issuer, audience, signature, expiry and nonce through an established OIDC implementation. Bind the stable subject to the player ID. [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) |
+| GitHub | Exchange the authorization code and obtain the authenticated user's numeric ID. Request only fields needed for identity. [GitHub OAuth authorization](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) |
+| Discord | Exchange the authorization code and fetch the authenticated user with the identify scope. Persist their stable user ID. [Discord OAuth2](https://docs.discord.com/developers/topics/oauth2) |
+| Steam | Leave room for a Steamworks adapter. Verify a Steam session ticket on the Odin server and associate the returned SteamID with the same player record. Validate release-specific ownership and linking in the Steam packaging gate. [Steamworks user authentication](https://partner.steamgames.com/doc/features/auth) |
 
-| Provider | Exact redirect path on the browser origin |
-| --- | --- |
-| GitHub | `/api/auth/github/callback` |
-| Google | `/api/auth/google/callback` |
+## Planned session exchange
 
-For example, on `https://chess.example.com`, the Google callback is `https://chess.example.com/api/auth/google/callback`. Keep client secrets in the server environment. Follow the [deployment guide](deployment.md) for the persistent disk configuration.
+1. Bind a short-lived sign-in attempt to one provider, an allowlisted redirect, and app-held proof. Open the provider's authorization URL with state and PKCE where supported. Bind the OIDC nonce where applicable.
+2. Exchange the provider code through the registered redirect. Use a one-time app claim or verified loopback callback tied to the initiating instance. Provider client secrets and publisher keys stay in the server or managed identity service.
+3. Map the verified provider and stable subject to the existing player or create a new player. Attach another provider only from an authenticated account with fresh proof and a uniqueness check. A matching email or display name has no linking authority.
+4. Issue a revocable game session over TLS. Store durable client credentials using the OS credential vault where supported. Keep provider tokens, game tokens, and callback codes out of URLs after completion, telemetry, and request logs.
 
-To try a real provider locally, build the frontend with `npm --prefix frontend run build`, set the provider variables, and run the backend from the repo root.
+Use managed sign-in for Google, GitHub, and Discord. Supabase Auth is the first candidate because it supports all three providers and a PKCE code exchange. Keep the game database in the Odin server's repository. Confirm the managed service exposes the upstream provider identity for the migration case and that its behavior passes the linking fixtures before selecting a release vendor. [Supabase Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google), [GitHub setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-github), [Discord setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-discord), [PKCE flow](https://supabase.com/docs/guides/auth/sessions/pkce-flow)
 
-```sh
-WIZARDS_CHESS_ORIGIN=http://localhost:8080 \
-WIZARDS_CHESS_DATABASE=../var/wizards-chess.oauth.sqlite \
-go -C backend run ./cmd/server
-```
+Supabase distinguishes its authenticated user ID from the upstream provider ID and can link identities at the broker by verified email. Match game records by verified identity bindings. If one broker user resolves to multiple historical player IDs, keep the records separate and send the sign-in to an ownership resolution flow before granting access. Do not infer historical account ownership from broker email. Record issuer, redirect registrations, expiry, linking recovery, and provider outage behavior in the release runbook. [Supabase identities](https://supabase.com/docs/guides/auth/identities), [Supabase identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking)
 
-Open `http://localhost:8080`. The provider's registered callback must use the same host and port.
+## Release acceptance
 
-## Identity and existing data
-
-A pair of provider name and provider subject identifies a player. The app uses Google’s signed `sub` or GitHub’s numeric user ID. A provider-side username or display label can change while a player's existing games remain associated with the same internal account. A first-time sign-in creates a handle from the profile name, using a suffix if that handle is taken. GitHub and Google identities are separate until an explicitly verified linking flow exists.
-
-The first open marks a database as development or production. Existing local users can enter the same test username to recover their games. The old username/password endpoints are retired. Legacy player and match rows, including the historical password hashes in existing files, are preserved. Any existing production password-only account requires a verified migration to an OAuth identity before its old games can be accessed. Sessions created before the switchover require a new sign-in.
-
-Development sign-in requires both a loopback connection and a loopback request host. It is available only with the development database. Use two browser profiles or a regular and private window for two simultaneous test players.
+Exercise all three providers with valid, canceled, expired, mismatched, and replayed attempts. Test simultaneous sign-ins in two app windows, account linking collisions, migrated identity ownership, fixture isolation, revoked sessions, and app restart. Repeat Windows and Linux browser handoff tests with separate accounts. Keep the Steam adapter independent of the other login paths.

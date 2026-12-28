@@ -36,6 +36,8 @@ AI runtimes are libraries or bounded companion processes. App integrations remai
 
 ## Adapter contracts
 
+The [Gate 0 voice contract](gate-0-voice.md) defines the checked Odin inputs and events for these ports and the offline fixture suite.
+
 Use application-owned request and event types. Define Odin procedure tables for provider lifecycle, request start, event read, cancellation, and cleanup. Each stage has an explicit capability record for formats, locales, streaming, devices, and size limits. Register a new provider by adding its adapter and configuration entry. Match rules, progression, voice packs, and renderer code consume the same application types for each provider.
 
 | Port | Request | Application events or result |

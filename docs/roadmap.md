@@ -2,7 +2,7 @@
 
 ## First repository pass
 
-- Account registration, sign-in, and sign-out using the Go session library and persistent SQLite.
+- GitHub and Google sign-in, local test accounts, and persistent app sessions in SQLite.
 - Friend invitations, one White seat and one Black seat, and an untimed saved match between browsers.
 - Legal move selection, material, capture history, promotions, results, and supported draw claims.
 - Original text and glyph placeholders for the functional board.
@@ -11,7 +11,7 @@
 ## Public beta
 
 - Confirm deployment and persistent-volume behavior over HTTPS. Test sign-up, sign-in, and game continuation after a restart using two accounts.
-- Add account recovery and administration, edge rate limits, invitation management, and database backup and recovery.
+- Add account administration, verified provider linking, edge rate limits, invitation management, and database backup and recovery.
 - Add game resignation, draw offers, complete draw adjudication, and a clear path to rematch. Verify concurrency and reconnection.
 - Decide the first rated modes and clock settings. Verify legal move generation and adjudication against the agreed rules before enabling ratings.
 

@@ -5,6 +5,7 @@
 | Location | Responsibility |
 | --- | --- |
 | `backend/cmd/server` | HTTP server, static build, session configuration, SQLite connection, health check |
+| `backend/internal/auth` | OAuth code exchange and provider identity verification |
 | `backend/internal/httpapi` | Account and match endpoints, authentication, authorization, revision checks, JSON responses |
 | `backend/internal/storage` | SQLite schema and queries for accounts, sessions, and matches |
 | `backend/internal/game` | Replaying a standard position, validating moves, deriving material and capture records, draw and result state |
@@ -12,7 +13,7 @@
 | `frontend/vite.config.ts` | Local proxy from browser `/api` requests to Go |
 | [`shared/http-api.md`](../shared/http-api.md) | HTTP requests and match snapshots used by both applications |
 
-Account passwords are hashed with bcrypt. SCS renews the session token on sign-in and keeps sessions in SQLite. The browser receives an HTTP-only, SameSite=Lax cookie with a 14-day session lifetime. The hosted configuration sends it over HTTPS. Go’s cross-origin protection checks browser requests that change state. [SCS](https://github.com/alexedwards/scs), [bcrypt package](https://pkg.go.dev/golang.org/x/crypto/bcrypt)
+GitHub and Google establish the player's identity. SCS renews the app session token on sign-in and keeps sessions in SQLite. The browser receives an HTTP-only, SameSite=Lax session cookie with a 14-day server-side lifetime. Development and production use different cookie names and database files. Go’s cross-origin protection checks browser requests that change state. [Authentication](authentication.md), [SCS](https://github.com/alexedwards/scs)
 
 ## Storage and future systems
 

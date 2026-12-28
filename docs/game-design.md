@@ -3,7 +3,7 @@
 ## Match flow
 
 1. Start a standard chess game with a named roster for each side. The first playable mode is untimed online play between two accounts using a game invite. An engine opponent is the next proposed mode.
-2. Select a piece and inspect legal destinations. In assisted play, preview a legal candidate and ask the active piece for its opinion, hear a short objection or offer, or ask for another legal candidate to consider.
+2. Select any friendly piece to inspect its destinations. The board marks playable moves with solid outlines and moves blocked by king safety with dashed outlines. In assisted play, preview a legal candidate and ask the active piece for its opinion, hear a short objection or offer, or ask for another legal candidate to consider.
 3. Commit the move at any time. A warning, bargain, or refusal is dialogue. All legal moves remain available to the player.
 4. Animate the committed move. A capture may trigger one short exchange between the attacker and defender. Show the new game state, turn, history, and material from the accepted server response.
 5. At game end, explain the outcome and surface a few concrete events that changed how the roster trusts the player. Display any Elo change independently.

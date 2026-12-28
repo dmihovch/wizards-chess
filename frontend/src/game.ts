@@ -32,6 +32,7 @@ export interface GameSnapshot extends MatchSummary {
   pieces: Piece[]
   material: Record<Color, Partial<Record<PieceKind, number>>>
   legalMoves: string[]
+  blockedMoves: string[]
   drawClaims: DrawClaim[]
   moves: Move[]
 }

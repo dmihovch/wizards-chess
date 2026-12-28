@@ -3,6 +3,18 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash BLOB NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS database_mode (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    mode TEXT NOT NULL CHECK (mode IN ('development', 'production'))
+);
+
+CREATE TABLE IF NOT EXISTS auth_identities (
+    provider TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    username TEXT NOT NULL REFERENCES users(username),
+    PRIMARY KEY (provider, subject)
+);
+
 CREATE TABLE IF NOT EXISTS matches (
     id TEXT PRIMARY KEY NOT NULL,
     white TEXT NOT NULL REFERENCES users(username),

@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/corentings/chess/v2"
 )
@@ -25,16 +26,17 @@ type Move struct {
 }
 
 type Snapshot struct {
-	FEN        string                    `json:"fen"`
-	Turn       string                    `json:"turn"`
-	Result     string                    `json:"result"`
-	Reason     string                    `json:"reason"`
-	InCheck    bool                      `json:"inCheck"`
-	Pieces     []Piece                   `json:"pieces"`
-	Material   map[string]map[string]int `json:"material"`
-	LegalMoves []string                  `json:"legalMoves"`
-	DrawClaims []string                  `json:"drawClaims"`
-	Moves      []Move                    `json:"moves"`
+	FEN          string                    `json:"fen"`
+	Turn         string                    `json:"turn"`
+	Result       string                    `json:"result"`
+	Reason       string                    `json:"reason"`
+	InCheck      bool                      `json:"inCheck"`
+	Pieces       []Piece                   `json:"pieces"`
+	Material     map[string]map[string]int `json:"material"`
+	LegalMoves   []string                  `json:"legalMoves"`
+	BlockedMoves []string                  `json:"blockedMoves"`
+	DrawClaims   []string                  `json:"drawClaims"`
+	Moves        []Move                    `json:"moves"`
 }
 
 type Match struct {
@@ -105,16 +107,17 @@ func (board *Match) ClaimDraw(reason string) error {
 func (board *Match) Snapshot() Snapshot {
 	position := board.match.Position()
 	snapshot := Snapshot{
-		FEN:        board.match.FEN(),
-		Turn:       position.Turn().String(),
-		Result:     board.match.Outcome().String(),
-		Reason:     board.match.Method().String(),
-		InCheck:    board.inCheck,
-		Pieces:     make([]Piece, 0, 32),
-		Material:   map[string]map[string]int{"w": {}, "b": {}},
-		LegalMoves: []string{},
-		DrawClaims: []string{},
-		Moves:      make([]Move, len(board.moves)),
+		FEN:          board.match.FEN(),
+		Turn:         position.Turn().String(),
+		Result:       board.match.Outcome().String(),
+		Reason:       board.match.Method().String(),
+		InCheck:      board.inCheck,
+		Pieces:       make([]Piece, 0, 32),
+		Material:     map[string]map[string]int{"w": {}, "b": {}},
+		LegalMoves:   []string{},
+		BlockedMoves: []string{},
+		DrawClaims:   []string{},
+		Moves:        make([]Move, len(board.moves)),
 	}
 
 	for square := chess.A1; square <= chess.H8; square++ {
@@ -136,6 +139,10 @@ func (board *Match) Snapshot() Snapshot {
 		for _, legalMove := range board.match.ValidMoves() {
 			snapshot.LegalMoves = append(snapshot.LegalMoves, legalMove.String())
 		}
+		for _, blockedMove := range board.match.UnsafeMoves() {
+			snapshot.BlockedMoves = append(snapshot.BlockedMoves, blockedMove.String())
+		}
+		snapshot.BlockedMoves = append(snapshot.BlockedMoves, blockedCastles(position, snapshot.LegalMoves)...)
 		for _, method := range board.match.EligibleDraws() {
 			if method != chess.DrawOffer {
 				snapshot.DrawClaims = append(snapshot.DrawClaims, method.String())
@@ -143,6 +150,46 @@ func (board *Match) Snapshot() Snapshot {
 		}
 	}
 	return snapshot
+}
+
+func blockedCastles(position *chess.Position, legalMoves []string) []string {
+	// UnsafeMoves excludes castling. A castle with retained rights and a clear path can still be previewed.
+	color := position.Turn()
+	rank := chess.Rank1
+	if color == chess.Black {
+		rank = chess.Rank8
+	}
+	king := chess.NewSquare(chess.FileE, rank)
+	board := position.Board()
+	if board.Piece(king) != chess.NewPiece(chess.King, color) {
+		return nil
+	}
+
+	var blocked []string
+	for _, castle := range [...]struct {
+		side        chess.Side
+		rook        chess.File
+		destination chess.File
+		path        []chess.File
+	}{
+		{chess.KingSide, chess.FileH, chess.FileG, []chess.File{chess.FileF, chess.FileG}},
+		{chess.QueenSide, chess.FileA, chess.FileC, []chess.File{chess.FileB, chess.FileC, chess.FileD}},
+	} {
+		if !position.CastleRights().CanCastle(color, castle.side) ||
+			board.Piece(chess.NewSquare(castle.rook, rank)) != chess.NewPiece(chess.Rook, color) {
+			continue
+		}
+		uci := king.String() + chess.NewSquare(castle.destination, rank).String()
+		if slices.Contains(legalMoves, uci) {
+			continue
+		}
+		if !slices.ContainsFunc(castle.path, func(file chess.File) bool {
+			return board.Piece(chess.NewSquare(file, rank)) != chess.NoPiece
+		}) {
+			blocked = append(blocked, uci)
+		}
+	}
+	return blocked
 }
 
 func capturedPiece(position *chess.Position, move *chess.Move) *Piece {

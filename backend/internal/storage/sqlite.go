@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 
 	_ "modernc.org/sqlite"
 )
@@ -20,7 +21,7 @@ type SQLite struct {
 	DB *sql.DB
 }
 
-func Open(filename string) (*SQLite, error) {
+func Open(filename string, mode string) (*SQLite, error) {
 	location := url.URL{Scheme: "file", Opaque: (&url.URL{Path: filename}).EscapedPath()}
 	options := location.Query()
 	options.Add("_pragma", "foreign_keys(1)")
@@ -37,22 +38,67 @@ func Open(filename string) (*SQLite, error) {
 		database.Close()
 		return nil, fmt.Errorf("initialize SQLite: %w", err)
 	}
+	if err := checkDatabaseMode(database, mode); err != nil {
+		database.Close()
+		return nil, err
+	}
 	return &SQLite{DB: database}, nil
 }
 
-func (store *SQLite) CreateUser(ctx context.Context, username string, hash []byte) error {
-	result, err := store.DB.ExecContext(ctx,
-		"INSERT INTO users (username, password_hash) VALUES (?, ?) ON CONFLICT(username) DO NOTHING", username, hash)
-	return requireChange(result, err)
+func checkDatabaseMode(database *sql.DB, mode string) error {
+	if _, err := database.Exec("INSERT INTO database_mode VALUES (1, ?) ON CONFLICT(singleton) DO NOTHING", mode); err != nil {
+		return fmt.Errorf("initialize database mode: %w", err)
+	}
+	var storedMode string
+	if err := database.QueryRow("SELECT mode FROM database_mode WHERE singleton = 1").Scan(&storedMode); err != nil {
+		return fmt.Errorf("read database mode: %w", err)
+	}
+	if storedMode != mode {
+		return fmt.Errorf("database is marked %s and cannot open in %s mode", storedMode, mode)
+	}
+	return nil
 }
 
-func (store *SQLite) PasswordHash(ctx context.Context, username string) ([]byte, error) {
-	var hash []byte
-	err := store.DB.QueryRowContext(ctx, "SELECT password_hash FROM users WHERE username = ?", username).Scan(&hash)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
+func (store *SQLite) EnsureDevelopmentUser(ctx context.Context, username string) error {
+	// Existing databases require the legacy password column when adding a user.
+	_, err := store.DB.ExecContext(ctx,
+		"INSERT INTO users (username, password_hash) VALUES (?, X'') ON CONFLICT(username) DO NOTHING", username)
+	return err
+}
+
+func (store *SQLite) ExternalUser(ctx context.Context, provider string, subject string, handle string) (string, error) {
+	transaction, err := store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
 	}
-	return hash, err
+	defer transaction.Rollback()
+
+	var username string
+	err = transaction.QueryRowContext(ctx,
+		"SELECT username FROM auth_identities WHERE provider = ? AND subject = ?", provider, subject).Scan(&username)
+	if err == nil {
+		return username, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+
+	username = handle
+	result, err := transaction.ExecContext(ctx,
+		"INSERT INTO users (username, password_hash) VALUES (?, X'') ON CONFLICT(username) DO NOTHING", username)
+	if err := requireChange(result, err); errors.Is(err, ErrConflict) {
+		username = handle[:min(len(handle), 13)] + "_" + strings.ToLower(rand.Text()[:10])
+		_, err = transaction.ExecContext(ctx, "INSERT INTO users (username, password_hash) VALUES (?, X'')", username)
+		if err != nil {
+			return "", err
+		}
+	} else if err != nil {
+		return "", err
+	}
+	if _, err := transaction.ExecContext(ctx, "INSERT INTO auth_identities VALUES (?, ?, ?)", provider, subject, username); err != nil {
+		return "", err
+	}
+	return username, transaction.Commit()
 }
 
 func (store *SQLite) CreateMatch(ctx context.Context, username string) (MatchSummary, error) {

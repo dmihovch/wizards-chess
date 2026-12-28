@@ -2,7 +2,11 @@ import type { DrawClaim, GameSnapshot, MatchSummary } from './game'
 
 export interface Account {
   username: string
+  providers: AuthProvider[]
+  development: boolean
 }
+
+export type AuthProvider = 'github' | 'google'
 
 export type Command =
   | { action: 'moves'; move: string }
@@ -44,8 +48,8 @@ export function loadAccount(): Promise<Account> {
   return requestJSON('/api/account')
 }
 
-export function authenticate(mode: 'register' | 'login', username: string, password: string): Promise<Account> {
-  return requestJSON(`/api/${mode}`, post({ username, password }))
+export function signInForDevelopment(username: string): Promise<Account> {
+  return requestJSON('/api/auth/development', post({ username }))
 }
 
 export function logout(): Promise<Account> {

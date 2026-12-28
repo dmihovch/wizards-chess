@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import Board from './Board.svelte'
   import { joinGame, loadGame, matchLink, RequestError, updateGame, type Command } from './api'
-  import { colors, pieceNames, promotionName, reasonLabels, statusText, type Color, type GameSnapshot, type PieceKind } from './game'
+  import { colors, pieceNames, promotionName, reasonLabels, statusText, type Color, type GameSnapshot, type Piece, type PieceKind } from './game'
 
   interface Props { id: string }
 
@@ -19,9 +19,18 @@
   let busy = $state(false)
 
   const canMove = $derived(Boolean(snapshot?.black && snapshot.seat === snapshot.turn && snapshot.result === '*'))
-  const destinations = $derived(selected
-    ? (snapshot?.legalMoves ?? []).filter((move: string): boolean => move.startsWith(selected ?? '')).map((move: string): string => move.slice(2, 4))
-    : [])
+  const legalDestinations = $derived(destinationsFor(snapshot?.legalMoves ?? [], selected))
+  const blockedDestinations = $derived(destinationsFor(snapshot?.blockedMoves ?? [], selected))
+
+  function destinationsFor(moves: string[], source: string | null): Set<string> {
+    const destinations = new Set<string>()
+    if (source !== null) {
+      for (const move of moves) {
+        if (move.startsWith(source)) destinations.add(move.slice(2, 4))
+      }
+    }
+    return destinations
+  }
 
   onMount(() => {
     void refresh()
@@ -61,14 +70,19 @@
       clearSelection()
       return
     }
+    if (blockedDestinations.has(square) && !legalDestinations.has(square)) return
+    if (!selected || !legalDestinations.has(square)) {
+      const piece = snapshot.pieces.find((piece: Piece): boolean => piece.square === square)
+      selected = piece?.color === snapshot.turn ? square : null
+      return
+    }
 
-    const candidates = selected ? snapshot.legalMoves.filter((move: string): boolean => move.slice(0, 4) === selected + square) : []
+    const movePrefix = selected + square
+    const candidates = snapshot.legalMoves.filter((move: string): boolean => move.startsWith(movePrefix))
     if (candidates.length > 1) {
       promotionChoices = candidates
     } else if (candidates.length === 1) {
       void submit({ action: 'moves', move: candidates[0] })
-    } else {
-      selected = snapshot.legalMoves.some((move: string): boolean => move.startsWith(square)) ? square : null
     }
   }
 
@@ -117,7 +131,20 @@
     {/if}
     <div class="game-layout">
       <div>
-        <Board orientation={snapshot.seat || 'w'} pieces={snapshot.pieces} {selected} {destinations} disabled={busy || !canMove || promotionChoices.length > 0} select={selectSquare} />
+        <Board
+          orientation={snapshot.seat || 'w'}
+          pieces={snapshot.pieces}
+          {selected}
+          {legalDestinations}
+          {blockedDestinations}
+          disabled={busy || !canMove || promotionChoices.length > 0}
+          select={selectSquare}
+        />
+        {#if blockedDestinations.size}
+          <p role="status">Dashed squares are blocked by check.</p>
+        {:else if selected && !legalDestinations.size}
+          <p role="status">This piece has no destinations.</p>
+        {/if}
         {#if promotionChoices.length}
           <fieldset>
             <legend>Promote pawn</legend>

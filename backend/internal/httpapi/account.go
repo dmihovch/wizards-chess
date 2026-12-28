@@ -1,113 +1,69 @@
 package httpapi
 
 import (
-	"errors"
+	"context"
+	"net"
 	"net/http"
+	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
-	"unicode/utf8"
-
-	"github.com/dmihovch/wizards-chess/backend/internal/storage"
-	"golang.org/x/crypto/bcrypt"
-)
-
-const (
-	minPasswordCharacters = 15
-	maxPasswordBytes      = 72
 )
 
 var usernamePattern = regexp.MustCompile(`^[a-z0-9_]{3,24}$`)
 
-type credentials struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
-}
-
 type accountResponse struct {
-	Username string `json:"username"`
+	Username    string   `json:"username"`
+	Providers   []string `json:"providers"`
+	Development bool     `json:"development"`
 }
 
 func (api *server) account(writer http.ResponseWriter, request *http.Request) {
-	writeJSON(writer, http.StatusOK, accountResponse{Username: api.sessions.GetString(request.Context(), accountKey)})
+	providers := make([]string, 0, len(api.providers))
+	for name := range api.providers {
+		providers = append(providers, name)
+	}
+	slices.Sort(providers)
+	writeJSON(writer, http.StatusOK, accountResponse{
+		Username:    api.sessions.GetString(request.Context(), accountKey),
+		Providers:   providers,
+		Development: api.development && localDevelopmentRequest(request),
+	})
 }
 
-func (api *server) register(writer http.ResponseWriter, request *http.Request) {
-	var input credentials
+func (api *server) developmentLogin(writer http.ResponseWriter, request *http.Request) {
+	if !localDevelopmentRequest(request) {
+		http.NotFound(writer, request)
+		return
+	}
+	var input struct {
+		Username string `json:"username"`
+	}
 	if !decodeJSON(writer, request, &input) {
 		return
 	}
 	username := strings.ToLower(strings.TrimSpace(input.Username))
-	if !usernamePattern.MatchString(username) || utf8.RuneCountInString(input.Password) < minPasswordCharacters || len(input.Password) > maxPasswordBytes {
-		fail(writer, http.StatusBadRequest, "Use a username of 3–24 letters, digits or underscores and a password with at least 15 characters and at most 72 bytes.")
+	if !usernamePattern.MatchString(username) {
+		fail(writer, http.StatusBadRequest, "Use a username of 3–24 letters, digits or underscores.")
 		return
 	}
-	if !api.acquirePasswordSlot(writer) {
-		return
-	}
-	defer func() { <-api.passwordSlots }()
-	hash, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
-	if err != nil {
+	if err := api.store.EnsureDevelopmentUser(request.Context(), username); err != nil {
 		internalError(writer, err)
 		return
 	}
-	if err := api.store.CreateUser(request.Context(), username, hash); err != nil {
-		if errors.Is(err, storage.ErrConflict) {
-			fail(writer, http.StatusConflict, "That username is already in use.")
-			return
-		}
+	if err := api.setAccount(request.Context(), username); err != nil {
 		internalError(writer, err)
 		return
 	}
-	api.signIn(writer, request, username)
+	api.account(writer, request)
 }
 
-func (api *server) login(writer http.ResponseWriter, request *http.Request) {
-	var input credentials
-	if !decodeJSON(writer, request, &input) {
-		return
-	}
-	username := strings.ToLower(strings.TrimSpace(input.Username))
-	if !usernamePattern.MatchString(username) || len(input.Password) > maxPasswordBytes {
-		fail(writer, http.StatusUnauthorized, "Invalid username or password.")
-		return
-	}
-	if !api.acquirePasswordSlot(writer) {
-		return
-	}
-	defer func() { <-api.passwordSlots }()
-	hash, err := api.store.PasswordHash(request.Context(), username)
-	missing := errors.Is(err, storage.ErrNotFound)
-	if missing {
-		hash = api.dummyHash
-	} else if err != nil {
-		internalError(writer, err)
-		return
-	}
-	if bcrypt.CompareHashAndPassword(hash, []byte(input.Password)) != nil || missing {
-		fail(writer, http.StatusUnauthorized, "Invalid username or password.")
-		return
-	}
-	api.signIn(writer, request, username)
-}
-
-func (api *server) acquirePasswordSlot(writer http.ResponseWriter) bool {
-	select {
-	case api.passwordSlots <- struct{}{}:
-		return true
-	default:
-		fail(writer, http.StatusTooManyRequests, "Too many sign-in requests. Try again shortly.")
-		return false
-	}
-}
-
-func (api *server) signIn(writer http.ResponseWriter, request *http.Request, username string) {
-	ctx := request.Context()
+func (api *server) setAccount(ctx context.Context, username string) error {
 	if err := api.sessions.RenewToken(ctx); err != nil {
-		internalError(writer, err)
-		return
+		return err
 	}
 	api.sessions.Put(ctx, accountKey, username)
-	writeJSON(writer, http.StatusOK, accountResponse{Username: username})
+	return nil
 }
 
 func (api *server) logout(writer http.ResponseWriter, request *http.Request) {
@@ -115,5 +71,25 @@ func (api *server) logout(writer http.ResponseWriter, request *http.Request) {
 		internalError(writer, err)
 		return
 	}
-	writeJSON(writer, http.StatusOK, accountResponse{})
+	api.account(writer, request)
+}
+
+func localDevelopmentRequest(request *http.Request) bool {
+	remote, _, err := net.SplitHostPort(request.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	address, err := netip.ParseAddr(remote)
+	if err != nil || !address.Unmap().IsLoopback() {
+		return false
+	}
+	host, _, err := net.SplitHostPort(request.Host)
+	if err != nil {
+		host = strings.Trim(request.Host, "[]")
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	address, err = netip.ParseAddr(host)
+	return err == nil && address.IsLoopback()
 }

@@ -10,6 +10,7 @@ import (
 	"net/http"
 
 	"github.com/alexedwards/scs/v2"
+	"github.com/dmihovch/wizards-chess/backend/internal/auth"
 	"github.com/dmihovch/wizards-chess/backend/internal/storage"
 )
 
@@ -19,8 +20,8 @@ const (
 )
 
 type Repository interface {
-	CreateUser(context.Context, string, []byte) error
-	PasswordHash(context.Context, string) ([]byte, error)
+	EnsureDevelopmentUser(context.Context, string) error
+	ExternalUser(context.Context, string, string, string) (string, error)
 	CreateMatch(context.Context, string) (storage.MatchSummary, error)
 	ListMatches(context.Context, string) ([]storage.MatchSummary, error)
 	ReadMatch(context.Context, string) (storage.Match, error)
@@ -29,22 +30,27 @@ type Repository interface {
 }
 
 type server struct {
-	store         Repository
-	sessions      *scs.SessionManager
-	passwordSlots chan struct{}
-	dummyHash     []byte
+	store       Repository
+	sessions    *scs.SessionManager
+	providers   map[string]auth.Provider
+	development bool
 }
 
 type errorResponse struct {
 	Error string `json:"error"`
 }
 
-func NewHandler(store Repository, sessions *scs.SessionManager, dummyHash []byte) http.Handler {
-	api := &server{store: store, sessions: sessions, passwordSlots: make(chan struct{}, 4), dummyHash: dummyHash}
+func NewHandler(store Repository, sessions *scs.SessionManager, providers map[string]auth.Provider, development bool) http.Handler {
+	api := &server{
+		store: store, sessions: sessions, providers: providers, development: development,
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/account", api.account)
-	mux.HandleFunc("POST /api/register", api.register)
-	mux.HandleFunc("POST /api/login", api.login)
+	mux.HandleFunc("POST /api/auth/{provider}", api.startOAuth)
+	mux.HandleFunc("GET /api/auth/{provider}/callback", api.finishOAuth)
+	if development {
+		mux.HandleFunc("POST /api/auth/development", api.developmentLogin)
+	}
 	mux.HandleFunc("POST /api/logout", api.logout)
 	mux.HandleFunc("GET /api/matches", api.withAccount(api.listMatches))
 	mux.HandleFunc("POST /api/matches", api.withAccount(api.createMatch))

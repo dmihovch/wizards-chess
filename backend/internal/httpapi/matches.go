@@ -162,6 +162,7 @@ func writeMatch(writer http.ResponseWriter, match storage.Match, board *game.Mat
 	snapshot := board.Snapshot()
 	if match.Black == "" || playerSeat != snapshot.Turn {
 		snapshot.LegalMoves = []string{}
+		snapshot.BlockedMoves = []string{}
 		snapshot.DrawClaims = []string{}
 	}
 	writeJSON(writer, http.StatusOK, matchResponse{

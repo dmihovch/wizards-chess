@@ -4,6 +4,8 @@
 
 The Go rules adapter uses `github.com/corentings/chess/v2` for legal move generation, check, castling, en passant, promotion, and game outcomes. The browser receives legal UCI moves such as `e2e4` or `a7a8n` and uses SAN such as `Nf3` in the move record. Authoritative material is counted from the resulting board. The capture record identifies the removed piece and square, including the square behind an en passant destination. A promotion changes on-board material even if it takes no piece. [Go rules dependency](https://github.com/CorentinGS/chess), [FIDE Laws of Chess](https://handbook.fide.com/chapter/e012023)
 
+On a player's turn, every friendly piece can be selected. Solid outlines mark playable destinations. Dashed outlines mark moves blocked by king safety, including moves from pinned pieces and castling blocked by check. Previews respect occupied squares, castling rights, and en passant availability. The server accepts moves from the legal list.
+
 The first pass covers checkmate, stalemate, the rules library’s insufficient-material detection, automatic fivefold and seventy-five-move draws, and claims based on the current position at three repetitions or fifty moves by each side. An intended move that would establish a draw claim, a draw by agreement, resignation, and clocks are future work. Full adjudication also needs dead positions beyond material-only detection and a repetition check that accounts for pinned pawns that cannot legally take en passant. The pinned dependency currently checks pawn adjacency when it hashes that right. [FIDE rules articles 5 and 9](https://handbook.fide.com/chapter/e012023), [rules dependency source](https://github.com/CorentinGS/chess/blob/v2.7.0/position.go)
 
 ## Stockfish proposal

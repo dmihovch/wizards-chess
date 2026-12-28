@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: wizards-chess
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    disk:
+      name: wizards-chess-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: WIZARDS_CHESS_SECURE_COOKIES
+        value: "true"

@@ -35,14 +35,17 @@ perft :: proc(position: ^Position, depth: int) -> int {
 check_keeps_pseudo_legal_previews :: proc(test: ^testing.T) {
 	game := new_game()
 	defer destroy_game(&game)
-	play_codes(test, &game, {"e2e4", "f7f6", "d2d4", "g7g5", "d1h5"})
+	play_codes(test, &game, {"e2e4", "f7f6", "d2d4", "a7a6", "d1h5"})
+	testing.expect_value(test, game.outcome, Outcome.Playing)
 	testing.expect(test, is_in_check(&game.position, .Black))
-	move, parsed := parse_uci("a7a6")
+	move, parsed := parse_uci("a6a5")
 	testing.expect(test, parsed)
 	testing.expect(test, is_pseudo_legal(&game.position, move))
 	testing.expect(test, !is_legal(&game.position, move))
 	testing.expect(test, !play(&game, move))
 	testing.expect_value(test, game.position.turn, Side.Black)
+	play_codes(test, &game, {"g7g6"})
+	testing.expect(test, !is_in_check(&game.position, .Black))
 }
 
 @(test)

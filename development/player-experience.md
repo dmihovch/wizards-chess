@@ -6,30 +6,33 @@ The player commands an army of individual pieces. Conversation gives those piece
 
 | Screen | Player actions | Information and states |
 | --- | --- | --- |
-| Play | Start or resume a game. Challenge a friend, play an engine opponent, or open an invite. | Active matches, whose turn it is, and the match's fixed mode and time control. |
-| Match | Select a friendly piece, preview a destination, commit a legal move, review history, offer or claim a draw when supported, and resign when supported. | Board, turn, check state, clock if enabled, captured material, moves, result, and opponent. |
-| My pieces | Browse a roster, inspect a piece, sort by trust or statistics, and edit the controls the owner approves. | Per-piece trust, trend, captures made, times captured, good moves, blunders, and available assessment coverage. |
-| Match review | Replay the game and open a decisive position or a piece's trust evidence. | Result, SAN move list, rating receipt if eligible, and piece reactions and progression with a pending analysis state. |
-| Friends | Find an account, send or respond to requests, challenge a friend, and respond to a challenge. | Pending and accepted friends, incoming and outgoing challenges, and actions permitted by their state. |
-| Profile and settings | View ratings and set accessibility, animation, microphone, and inference preferences. | Provisional or established rating and history. Accepted friends can see a piece overview and trust scores. Detailed evidence remains owner-visible under [D8](decisions.md#open-choices). |
-
-Keep match-code entry while the social screen is built. A future native app link should return the player to the intended game or challenge after sign-in. Saved matches remain accessible after migration.
+| Play | Start a game, select an engine difficulty, or resume a local save. | Color, difficulty, memory setting, and last saved position. |
+| Match | Order a friendly piece, talk to the roster, and listen to the opposing army. | Board, turn, check, engine status, recent dialogue, captured material, moves, and result. |
+| My Pieces | Browse your persistent roster, sort by trust or statistics, and edit names and voices. | Trust, capture totals, losses, good moves, blunders, relationships, and evidence coverage. |
+| Match review | Replay a saved game and inspect its results or trust evidence. | Opponent level, result and rating receipt, move log, and analysis state. |
+| Profile and settings | View personal rating and history by difficulty. Set audio, inference, animation, and accessibility preferences. | Local save and provider setup state. |
 
 ## Standard chess
 
 ### Before the first move
 
-Show each player's color, rated status, opponent type, and clock settings. A player can inspect those terms before accepting a challenge. Each player chooses whether their own roster remembers before the match. Choosing Obliviate keeps match history and Elo and skips lifetime piece stats and progression for that roster. Board angle, sound, and animation preferences are local.
+Select an opponent difficulty and an optional **Obliviate** setting. Show the human's color and clock settings if enabled. A locked difficulty stays with the match on resume. Obliviate preserves history and rating and skips lifetime human roster progression.
 
 ### During play
 
 1. Select any friendly piece on your turn. Preserve solid outlines for legal moves and dashed outlines for destinations blocked by king safety. Tapping a dashed square leaves the chess position and selection intact.
 2. A destination can open a preview for a piece that reacts to its own risk or that of an ally. Show the player-selected origin and destination and identify who is speaking. A reaction tied to a move expires when the revision or candidate changes. Keep recommendations about where to move out of dialogue.
-3. Present **Play move** without requiring a provider reply. Show a promotion picker with four roles if the move reaches the last rank. Both seats can hear formal objections and bargains. A locked-in order names the ordered piece and destination to both seats. A refused order can be heard without changing the board. Show a committed move only after the server accepts the final legal UCI move.
+3. Present **Play move** without requiring a provider reply. Show a promotion picker with four roles if the move reaches the last rank. The player can hear an order separately from its execution. A refused order is audible before a board change. Show a committed move after the local match authority accepts the final legal UCI move.
 4. Render movement and capture from the confirmed event. Show the next turn and clock at confirmation. Offer **Skip animation** during playback and reduced motion in settings.
 5. Allow the player to select another piece, dismiss a preview, mute sound, or open the flat board without submitting a move. Respect the approved clock policy in [D9](decisions.md#open-choices).
 
 A refusal can be expressed before commitment. The first override trial offers **Insist** and applies a trust penalty on commit, with partial recovery if the move is later proven good. A commander can also accept a bargain about whom to risk. The agreed move triggers the main trust effects, and a later capture supplies a second reaction. [Resistance and trust](piece-progression.md#resistance-gradient), [bargains and allegiances](allegiances.md).
+
+### Opposing turns
+
+Show the engine turn and its selected difficulty. The commander calls a piece and destination. The piece can agree, plead, or refuse. Other pieces can respond. If a piece refuses, the first playtest randomly selects whether the commander insists or chooses another legal move. Mark a replacement as a new order and animate the actual committed move.
+
+In a fixture, the opposing commander sends a knight to f6. The knight replies, “I'd rather stay here, if it's all the same.” An ally mutters, “Oh, for pity's sake.” The commander insists or calls a new order. The board changes only when the selected legal move commits. [Opponent turn behavior](engine-opponent.md#what-the-player-hears)
 
 ### Inspect and talk
 
@@ -39,7 +42,7 @@ Show the selected speaker, text entry, caption, and mic state. Offer conversatio
 
 ### Voice and inference settings
 
-Let players choose Local, Cloud, or Hybrid at setup and change the profile any time. Show model installation and selection, stage location, microphone processing, availability, estimated usage, and required setup before activating each stage. Default transcription to the player's machine, with a cloud option. Captions remain usable while models load. Show whether each generated line is private or shared. Formal objections, bargains, and locked-in orders can send captions and compressed audio to the opponent. Private conversations stay private. [AI and voice integrations](ai-and-voice.md)
+Let players choose Local, Cloud, or Hybrid at setup and change the profile any time. Show model installation and selection, stage location, microphone processing, availability, estimated usage, and required setup before activating each stage. Default transcription to the player's machine, with a cloud option. Captions remain usable while models load. Identify the speaker and side on each caption. Keep private conversations with friendly pieces out of the opponent's reaction inputs. [AI and voice integrations](ai-and-voice.md)
 
 ### Example playtest exchange
 
@@ -58,13 +61,13 @@ Let players choose Local, Cloud, or Hybrid at setup and change the profile any t
 
 | Situation | Player feedback and next action |
 | --- | --- |
-| Opponent hasn't joined | Waiting for an opponent. Copy the match code or return to Play. |
-| Reconnection or stale revision | Refresh the board and clear the pending preview. Restore turn and clock from the latest snapshot. |
+| Engine still searching or unavailable | Show the current status. Allow retry or return to Play with the current position saved. |
+| Resume or stale engine reply | Restore the saved position and current turn. Discard obsolete pending replies. |
 | Check or illegal move | Show check in the turn status. Disabled squares stay disabled during dialogue and animation. |
 | Pending, expired, or unavailable reaction | The legal move remains playable. Clear stale captions and stop stale audio. |
 | Motion disabled or model unavailable | Show the latest board and capture record. Keep the board operable. |
 | Game over | Show result and reason. Rating and piece analysis can show separate pending states. |
-| Match changed elsewhere | Show the committed board or finished result. Refresh the move list and discard obsolete actions. |
+| Opposing order refused | Show the refusal and the commander's insistence or replacement order. Keep the board at the last committed position until the move executes. |
 
 ## My pieces
 
@@ -86,11 +89,7 @@ Piece detail
 
 The values above are display fixtures. In piece detail, display the evidence entry behind a change, for example *Good defense at move 19* or *Sacrifice enabled a winning attack*. Keep unassessed moves visible in coverage counts. A zero means no known events of that type within the selected scope. Pending analysis has its own label. Explain a statistical tie or confidence gap with the underlying assessment row if available.
 
-Ratings belong on the player's profile and result receipt. The roster menu displays piece trust and piece statistics. Players can edit a piece’s name and voice. Learned personality remains read-only. An accepted friend can see the piece overview and trust scores. Keep editable controls and detailed evidence owner-visible until D8 is approved.
-
-## Friends and challenges
-
-Show incoming requests with **Accept** and **Decline**. Show sent requests with **Cancel**. Show a friend with **Challenge** and the actions permitted by the relationship. A challenge displays the sender, colors if assigned, time control, rated status, and expiration. Show the chooser their own memory setting before play. Accept, decline, cancel, and expiry each get a state with a reason and permitted next action. A duplicate acceptance opens the already-created game. The implementation state machine is in [Friends and challenges](friends-and-challenges.md).
+Personal rating belongs on the local profile and in match review. The roster menu shows piece trust, statistics, and recent reasons. Players can edit a piece's name and voice. Learned personality remains read-only.
 
 ## UX acceptance fixtures
 
@@ -98,5 +97,5 @@ Show incoming requests with **Accept** and **Decline**. Show sent requests with 
 - A pinned piece still exposes its dashed previews. Selecting a dashed square sends no move request.
 - Two low-trust pieces can react differently to the same candidate because their visible traits differ. Both controlled trials produce the same legal move and board when the player confirms it.
 - An assessed sacrifice and an unassessed capture appear differently in the piece history.
-- One challenge can open a game from two desktop client instances and produces a single match.
-- A match result is visible while rating settlement or piece assessment is pending. An Obliviate result still shows Elo and explains why its own roster gained no lifetime stats.
+- A player can start at either fixture difficulty, save during an opposing turn, and resume the same board and opponent policy.
+- A match result is visible while rating settlement or piece assessment is pending. An Obliviate result still shows a personal rating receipt and explains why the roster gained no lifetime stats.

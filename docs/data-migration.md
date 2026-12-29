@@ -1,25 +1,20 @@
-# Historical account and match migration
+# Local saves and archives
 
-Preserve existing player accounts, verified identities, and saved games. The source database uses the previous schema. The development server uses `var/native-dev.sqlite` and rejects a populated source file. Keep the source file and its backups intact during the transition.
+The app stores the full local profile in `Wizards Chess/profile.json` under the operating system's per-user application data directory. Open **Save data** to see the resolved path. Current saves contain the active game and earlier games. Each match stores player color, engine difficulty, ordered UCI moves and any accepted draw claim.
 
-## Mapping
+On Linux, the default is `~/.local/share/Wizards Chess/profile.json`. Set `XDG_DATA_HOME` before launch to choose a different base directory. Windows uses the local application data directory. macOS uses Application Support.
 
-| Source | Native destination |
-| --- | --- |
-| Account username | Stable opaque player ID plus original username. Maintain a deterministic mapping for retry and collision checks. |
-| Provider and subject | Identity binding to the mapped player. Retain Google and GitHub subject values exactly. Validate them against the managed service's upstream provider IDs. |
-| Development fixture account | Development records only. Keep the environment tag and correct database ownership. |
-| Account without a federated identity | Preserve account and match ownership. Use an owner-approved recovery or linking process that verifies ownership to regain access. |
-| Match ID, white and black accounts, revision, creation time | Same public match ID, mapped seats, historical metadata, and versioned match record. Preserve empty seats. |
-| UCI history and claimed draw | Replayed history and normalized terminal reason, with the original source values retained for reconciliation. |
-| Prior app session | Reauthenticate at cutover and issue a native game session. |
+## Move data to another machine
 
-## Dry run and cutover
+1. Open **Save data** and choose an archive path. A relative path starts from the app's working directory. Select **Export** to write a versioned JSON archive. Choose a new file name if the destination exists.
+2. Copy the archive to the destination machine. Open **Save data** in the app there and enter the copied file's path.
+3. Choose **Import**, then **Replace local data**. The import validates the complete archive and all move histories. The app backs up any existing profile in a `profile-before-import-*.json` file beside the active save.
+4. Return to **Play**. The last saved game in the imported profile is active.
 
-1. Identify the source environment and record the schema version, counts, and file checksum from a consistent SQLite backup. Take backups through SQLite's backup API or a quiesced database snapshot with its WAL accounted for.
-2. Create a separate destination with the release schema. Open the historical snapshot read-only. Import in a transaction or retry-safe batches keyed by source identity. Check that each identity and match seat maps to exactly one player. Halt automatic linking when a managed identity corresponds to multiple historical players.
-3. Replay every imported match from its ordered UCI list. Check final board, turn, result, revision, draw eligibility, and source order. Quarantine unreplayable rows with their source IDs and an explicit resolution. Verify closed matches, empty seats, and both participant views.
-4. Compare row counts, invite identifiers, sampled users and positions, and the behavior of migrated Google and GitHub logins. Keep all historical records accessible through match history. Confirm the separate decision on Elo or piece-stat backfill before creating any derived history.
-5. During production cutover, stop source writes, take a final backup, repeat the import, run the reconciliation checks, then point native clients to the release service. Retain the old snapshot and binaries until the rollback window closes. Roll back on unresolved identity or match discrepancies.
+An export and the active profile use the same format. A malformed archive, incompatible version, or invalid move leaves the previous save in place. The app stages file writes in the destination directory and publishes only a complete archive. The active profile uses a local lock while the app is open.
 
-The [identity and migration fixtures](../development/gate-0-identity.md#historical-rows) validate the row projection offline. Implement the importer and automated reconciliation at Gate 2. The development SQLite schema is for new fixture games.
+AI credentials are separate from game data. Configure them separately on each machine when a provider adapter is available.
+
+## Earlier development databases
+
+SQLite files from the retired two-seat development prototype remain separate from this format. Preserve them as historical data. The v1 import reads Wizards Chess JSON archives. The earlier account and migration contracts are recorded in the [Gate 0 report](../development/gate-0.md).

@@ -1,81 +1,60 @@
 # Implementation plan
 
-The current integration baseline is the Odin/Raylib development slice. Implement each lane in an isolated worktree against agreed fixtures. The integration lead owns shared contracts, migration order, and gate evidence. Each lane hands off its dependencies, interface version, test results, and rollback impact.
+The release target is one native desktop app for a human playing a local chess engine. The [Gate 0 report](gate-0.md) records the two-seat prototype and tested contracts. Reuse its shared chess rules, Raylib board, move and result fixtures, stable piece identifiers, and local audio abstractions. The app starts one-window matches with a built-in engine, local saves, and archive transfer.
 
 ```mermaid
 flowchart LR
-  G0["Gate 0 · Contract review"] --> G1["Gate 1 · Independent components"]
-  G1 --> G2["Gate 2 · Persistent online play"]
+  G0["Gate 0 · Shared contracts"] --> G1["Gate 1 · Play against the engine"]
+  G1 --> G2["Gate 2 · Save, rate, and review"]
   G2 --> G3["Gate 3 · Living roster playtest"]
-  G3 --> G4["Gate 4 · Release readiness"]
-  G4 --> G5["Later · macOS"]
+  G3 --> G4["Gate 4 · Desktop release"]
 ```
 
-## Gate 0. Contract review
+## Gate 1. Play against the engine
 
-The integration lead owns this gate.
-
-The [Gate 0 evidence and handoff](gate-0.md) records the v1 contract fixtures, lane ownership, baseline checks, and decisions carried forward.
-
-- Review [recorded decisions](decisions.md) with the project owner. Publish fixture versions, lane boundaries, data ownership, and the question set carried forward.
-- Freeze player and piece identity, UCI, match revision, ply, committed event and result IDs, clock policy, and per-seat memory. Use the [technical contracts](technical-contracts.md) and [native protocol](../shared/native-protocol.md) as inputs.
-- Agree on a Google, GitHub, Discord, and future Steam identity interface. Freeze the historical migration mapping before adding release storage fields. Retain fixture isolation. [Authentication](../docs/authentication.md), [Data migration](../docs/data-migration.md)
-- Freeze shape and ownership of dialogue intent, private and shared audience, stream lifecycle, audio sequence, and recording cue manifests. Fixtures include a canceled stream, off-turn talk, a spoken move draft, a private and shared pair of lines, and an order announcement followed by refusal.
-- Record native run evidence for move legality, check previews, two authorized seats, persisted history, reconnect, and supplied model loading. Record unsupported rules before opening the rated gate.
-
-The gate closes when each lane has fixtures for its dependencies and the owner has reviewed open release decisions.
-
-## Gate 1. Independent components
-
-Start lanes in parallel. Coordinate changes to shared packages with the integration lead. Candidate paths below define ownership and can be revised at Gate 0.
+Workstreams can run in isolated worktrees. The integration lead owns revision, event, engine profile, and save contracts. Test the existing built-in engine and integrate scripted opponent captions before closing the gate. Use UCI as an adapter option when comparing engines.
 
 | Lane | Owns | Gate 1 handoff |
 | --- | --- | --- |
-| Match authority | `shared/chess`, match service, event schema | Committed move/result fixtures, clock and replay rules, conditional writes, rule gap tests, and per-seat memory policy. |
-| Accounts, persistence and release transport | Server identity adapter, session store, schema versions, TLS integration | Auth simulator, provider callback fixtures, environment guards, historical import planner, route and authorization matrix. |
-| Elo and engine opponent | Rating calculator, durable settlement, bot orchestration | Shared-pool ledger with retry tests, provisional and established math, disclosed bot skill/profile, legal engine command fixture. |
-| Trust and allegiance | Piece binding, stats, learned traits, configurable policy reducers | Deterministic reducers for Obliviate, bargains, an overridden objection, partial recovery, and cross-group ties. |
-| Friends and challenges | Social repository and service, Friends screen inputs | Username search, reciprocal requests, atomic acceptance, challenge permissions. Use a fake match-creation boundary. |
-| AI and voice | Provider adapters and native audio, caption and relay contracts | Fixture providers, streaming budget harness, local and cloud candidates, location selection, audience fixtures, and owner recording pack. |
-| Board and assets | Raylib picking, playback, camera and asset manifest | Native camera spike, piece inspection, special moves, fallback and opt-out, supplied asset sample. |
-| Player UX | Native Play, My Pieces, settings, challenge and review screens | Flow prototypes with shared fixture data, keyboard control, mic state, profile selection, and private/shared caption labels. |
+| Local match authority | In-process match commands, shared rules, result and commit events | One human seat and one engine seat. Validate both through the same revision and legal-move path. Keep blocked preview markers and committed capture and promotion events. |
+| Engine and difficulty | Opponent port, bounded worker, difficulty presets and stale reply checks | At least two selectable strengths. Reuse the current position and committed move history. Retry or pause when the engine is unavailable without recording a result. |
+| Opponent reactions | Public order and response rules, authored dialogue, random resolution | Hear an order, assent, plea or refusal, and relevant responses from other pieces. A seeded fixture demonstrates insistence and a random alternative legal move. The app animates only the resulting commit. |
+| Desktop flow | New game, difficulty, engine turn states, board and caption controls | The local Play screen starts a human-versus-engine match and shows both sides' actions in one window. |
+| Persistence and progression fixtures | Local save format, roster binding, adjudication and settlement inputs | Reuse Gate 0 fixtures for replay, revision checks, piece identity and Obliviate. Publish profile, match and engine preset version fields for Gate 2. |
 
-The gate closes when each lane passes its fixtures without provider credentials, microphone permissions, production data, or an external engine. Integrators can load a clean fixture DB and replay the output.
+**Exit criteria.** The app can start and finish a game against the engine at a selectable difficulty in one app window with a bounded engine worker. The human can hear or read opponent reactions with fixture dialogue. Two scripted refusals exercise both outcomes. Turning off audio preserves the same legal moves and commits. Automated fixtures run without engine downloads or online providers.
 
-## Gate 2. Persistent online play
+## Gate 2. Save, rate, and review
 
-- Integrate release identity, stable player IDs, environment isolation, historical account and match import, and authorization of private matches.
-- Connect native friendship and challenge screens to their server commands. Accepting one challenge twice returns one match ID. Preserve access to imported match IDs.
-- Add the committed result transaction and event ledger. Settle Elo and expose both positions and result history through the same authority. Persist a roster per player across colors and bind its pieces to the new match.
-- Connect My Pieces overview and evidence reads. Enforce accepted-friend visibility. Apply independent memory choice at setup and test a remembered roster and an Obliviate roster in the same result.
-- Test user identity linking, fresh development and restored database copies, lost responses, conflicting revisions, stale clients, and restart. Run the original schema reconciliation against a copy.
+- Save the current board, UCI log, player color, difficulty and policy versions, rating anchor, and any resolved opponent order awaiting commit. Restore the same state after closing and restarting.
+- Establish a local human profile and persistent roster with stable pieces across both colors. Add **My Pieces** with trust, captures, times captured, good moves, blunders, and evidence links.
+- Settle an eligible personal rating once against the calibrated level. Store results, rating receipts, and match review under the local profile. Test one completed game that updates lifetime piece progress and one Obliviate game that updates the result and rating alone.
+- Verify that saved matches reopen across upgrades and that interrupted settlement adds neither a duplicate result nor duplicate roster evidence.
+- Preserve previous development data. Keep historical replay import optional and independent of the new match and progression flow. Use portable profile archives for transfer between devices.
 
-The gate closes when two authenticated desktop clients can accept a friend challenge, finish a legal game, reconnect, see the result and their permitted roster state, and recover after server restart. Duplicate events affect ratings and statistics once.
+**Exit criteria.** The player can close the app mid-game, reopen the same game, complete it, and inspect the result, rating and roster. Resume during an opponent refusal sequence preserves the recorded decision and correct board revision.
 
 ## Gate 3. Living roster playtest
 
-| Slice | Acceptance | Dependencies |
-| --- | --- | --- |
-| Scene and input | Both seats can play, inspect, rotate, zoom, reset and skip optional close-ups. Castling, en passant, promotion, reduced motion and flat controls preserve the correct board. | D4, D11, native devices and approved models |
-| Progression | A bargain applies main effects on commitment and reacts again on an attributable capture. An override costs trust and a verified good move restores part. Meaningful ties form across seeded groups. | D1, D5, D12–D14, replayable policies |
-| AI and voice | Live British voices stream through Local, Cloud and Hybrid. Local CPU TTS works with a cloud LLM, an authorized shared local line reaches the opponent, and an owner recording uses the same playback interface. | D10, cloud budgets, audio abuse tests and RTX 3070/8 GB benchmark |
-| Open microphone | Both listening scopes show mic state and mute. Typed, quick and spoken conversation works on either turn. A spoken move queues a draft for on-screen confirmation on the current turn. | D16, native device/permissions tests |
-| Competitive chess | Same-pool human and engine results settle once. Internal move evaluation cannot leak tactical recommendations in live dialogue. Rated rules, clocks and engine failures follow an approved policy. | D9, D15 and adjudication fixtures |
+| Slice | Playtest evidence |
+| --- | --- |
+| Human roster | Human pieces develop different concerns and loyalties. A committed bargain and an attributable capture update trust in separate steps. An override lowers trust and good evidence can recover part of it. |
+| Opponent dialogue | Opposing pieces remain recognizable within a match. Orders, assent, pleas, refusal, insistence and replacements sound like an opposing army. Keep exchanges bounded around actual board events. |
+| Voice and input | Compare Local, Cloud and Hybrid inference with British voices, recordings, captions, both mic scopes and on-screen confirmation for spoken moves. Verify a cloud outage leaves local chess usable. |
+| Difficulty and rating | Calibrate the engine and random refusal policy together. Verify stable difficulty after restart and rating changes against the recorded anchor. Decide the controls for any timed play. |
+| Camera and assets | Verify orbit, zoom, inspection, optional capture close-ups, flat controls, reduced motion, and correct special-move presentation on both launch platforms. |
 
-Joint session covers off-turn hype, a self-preservation objection, a committed substitute bargain, a later capture, an override, an Obliviate seat, a provider outage, and engine play. Repeat Windows and Linux with the same scripted conditions. Confirm chess remains playable with capture effects and audio disabled.
+**Exit criteria.** The owner approves a playtest profile for human trust, opponent reaction frequency, the starter difficulty set, and voice delivery. Repeat the same recorded events with captions, mute, recordings, local voices, and a provider outage.
 
-The gate closes when the owner approves the tested behavior and the versioned settings. Record measurements and disabled experiments.
+## Gate 4. Desktop release
 
-## Gate 4. Release readiness
-
-- Build and launch on Windows and Linux. Verify Steam packaging and install paths, sign-in handoff, and native asset and microphone availability.
-- Test Google, GitHub and Discord with registered release credentials. Verify fresh and migrated accounts and verify Steam ticket linking if the Steam build enables it.
-- Test HTTPS ingress, database backup and restore, migration rollback, request caps, worker recovery, and user and model load at the approved operating budget.
-- Resolve book-inspired presentation, art, recording, model licenses, private audio retention, peer voice abuse, and reporting before distributing the affected feature.
-- Release by cohort or flags. Preserve immutable match and settlement data through presentation or provider rollbacks.
+- Build and launch on Windows and Linux. Verify engine discovery, platform packaging, model and save paths, and any engine distribution obligations. Steam is the primary distribution target. macOS follows after platform validation.
+- Run a full match and reopen a local save without account credentials or an active connection. Check upgrades and recovery from a failed save or engine search.
+- Verify any optional cloud voice or transcription service has an explicit setup path, bounded calls, and a local fallback.
+- Validate authored assets and recording rights, microphone behavior, accessibility controls, and undisturbed chess when presentation is skipped.
 
 ## Integration checks
 
-- Build and test with the [README commands](../README.md#checks) from a fresh checkout. Record compilations and actual runtime checks separately for each platform.
-- Run two native instances with separate sessions, a new database, an older copied database where migration applies, and a run without credentials.
-- Merge server support before the dependent UI. Use an additive projection or versioned release protocol when earlier clients may still connect. Close gates against the acceptance list and record approved exceptions with the feature disabled.
+- Run Odin builds and fixtures on the merged branch. Distinguish Windows target checks from Windows runtime tests.
+- Verify legality, terminal outcomes, special moves, migration and save compatibility, and rejection of stale engine replies before adding features that depend on them.
+- Use scripted fixture engines and captions for assertions about exact move history. Use real engine playtests to measure effective strength and playing experience.

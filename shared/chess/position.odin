@@ -253,16 +253,42 @@ is_legal :: proc(position: ^Position, move: Move) -> bool {
 	return !is_in_check(&next, side)
 }
 
-first_legal_move :: proc(position: ^Position) -> (Move, bool) {
-	for piece, from in position.board {
-		if piece.kind == .Empty || piece.side != position.turn do continue
-		for to in 0..<64 {
-			promotes := piece.kind == .Pawn && rank_of(Square(to)) == home_rank(opponent(piece.side))
-			move := Move{Square(from), Square(to), .Queen if promotes else .Empty}
-			if is_legal(position, move) do return move, true
+@(private)
+Move_Cursor :: struct {
+	pair, promotion: int,
+}
+
+@(private)
+next_legal_move :: proc(position: ^Position, cursor: ^Move_Cursor) -> (Move, bool) {
+	promotions := PROMOTIONS
+	for cursor.pair < 64 * 64 {
+		from := Square(cursor.pair / 64)
+		to := Square(cursor.pair % 64)
+		piece := position.board[from]
+		if piece.kind == .Empty || piece.side != position.turn {
+			cursor.pair = (int(from) + 1) * 64
+			continue
 		}
+		move := Move{from = from, to = to}
+		promotes := piece.kind == .Pawn && rank_of(to) == home_rank(opponent(piece.side))
+		if promotes {
+			move.promotion = promotions[cursor.promotion]
+			cursor.promotion += 1
+			if cursor.promotion == len(PROMOTIONS) {
+				cursor.promotion = 0
+				cursor.pair += 1
+			}
+		} else {
+			cursor.pair += 1
+		}
+		if is_legal(position, move) do return move, true
 	}
 	return {}, false
+}
+
+first_legal_move :: proc(position: ^Position) -> (Move, bool) {
+	cursor: Move_Cursor
+	return next_legal_move(position, &cursor)
 }
 
 @(private)

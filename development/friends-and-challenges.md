@@ -1,5 +1,7 @@
 # Friends and challenges
 
+[Historical online plan.](implementation-plan.md) The single-player release starts games against the local engine.
+
 The first native flow is **find by username → send a request → accept friendship → challenge**. Challenges require an accepted friendship. Keep saved matches accessible by their IDs. Development clients use a match code during the friends rollout. The launch placement of existing invites is tracked under [D6](decisions.md#open-choices).
 
 ## Entry points and privacy

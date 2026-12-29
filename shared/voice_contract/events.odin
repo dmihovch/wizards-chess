@@ -31,7 +31,6 @@ Line_Authorization :: struct {
 	audience: Audience,
 	revision: Maybe(u64),
 	offer_id, related_order_id: string,
-	allow_local_audio: bool,
 	order: Maybe(Order_Announcement),
 	expires_at_millis: u64,
 }
@@ -123,21 +122,6 @@ can_receive_line :: proc(
 		return false
 	}
 	return false
-}
-
-can_relay_local_audio :: proc(
-	seats: Match_Seats,
-	line: Line_Authorization,
-	descriptor: Audio_Stream_Descriptor,
-	sender_player_id: string,
-	live_revision: u64,
-	now_millis: u64,
-) -> bool {
-	return line.audience == .Match && line.allow_local_audio && sender_player_id == line.owner_player_id &&
-	       descriptor.version == VERSION && descriptor.stream == line.stream && descriptor.audience == line.audience &&
-	       descriptor.origin == .Owner_Local && descriptor.codec == .Opus &&
-	       (descriptor.channels == 1 || descriptor.channels == 2) && descriptor.recording_version == nil &&
-	       can_receive_line(seats, line, sender_player_id, live_revision, now_millis)
 }
 
 begin_stream :: proc(stream: Stream_Key, limits: Stream_Limits) -> Stream_Cursor {

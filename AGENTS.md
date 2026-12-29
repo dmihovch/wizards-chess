@@ -2,17 +2,16 @@
 
 ## Product boundaries
 
-- Use Odin for the native desktop client, authoritative online server, and shared game code. Use Raylib for desktop rendering. Target Windows and Linux first, then macOS.
-- Preserve standard chess legality and results. Every committed move passes through the shared rules in `shared/chess` on the server. Geometric previews remain available for pieces whose candidate moves would expose the king.
-- Keep Elo, lifetime piece trust, directed allegiance, and match mood distinct. Write traceable progression events. Apply per-seat Obliviate to lifetime progression and retain the result and Elo.
-- Keep Stockfish, dialogue, synthesis, transcription, and animation outside the move commit path. Use replaceable adapters and application-owned types.
-- Keep the project owner's art and audio workflows. Use provided assets or temporary primitives. Use original in-game characters, dialogue, and capture sequences.
+- Build a native Odin and Raylib desktop chess game for one human against a selectable engine difficulty. Target Windows and Linux first, then macOS.
+- Route both sides' committed moves through the local match authority and `shared/chess`. Preserve standard legality, outcomes, and geometric previews for moves blocked by king safety.
+- Keep the human's personal rating, lifetime piece trust, directed allegiance, and match mood distinct. Record progression evidence and apply the human's Obliviate choice independently of results and rating.
+- Give the opposing side audible orders and reactions using match-scoped context. Let its commander insist or choose another legal move after refusal. The first playtest uses random selection. Keep spoken lines and audio playback outside move authority.
+- Use replaceable adapters for engine search, tactical assessment, dialogue, synthesis, and transcription. Use provided art and recordings or temporary primitives. Use original in-game characters, lines, and capture sequences.
 
 ## Engineering
 
-- Read the relevant specification from the [project guide](README.md#project-guide). Follow the coding-standards skill when available. Update public contracts and related specs together.
-- Keep Raylib and native input in `client/`, authority and database operations in `server/`, and shared chess rules and protocol types in `shared/`.
-- Give procedure parameters and return values explicit types. Document invariants. Keep credentials server-side and apply time, input, output, and concurrency bounds to external services.
-- Keep data behind repository operations. Preserve conditional seat claims and revision checks. Introduce migration versions before altering schema used by released data.
-- Keep fixture authentication loopback-only with a dedicated development database. Production and historical data require their own paths and schema checks. Preserve historical accounts and matches through the [migration runbook](docs/data-migration.md).
+- Read the relevant specification in the [project guide](README.md#project-guide). Follow the coding-standards skill when available. Update public contracts and related specs together.
+- Keep Raylib and native input in `client/`. Keep reusable chess rules and match contracts in `shared/`. The desktop app owns the move log and current position. Keep save, export, and import in the local profile boundary.
+- Give procedure parameters and return values explicit types. Document invariants. Keep optional provider credentials separate from saves and apply time, input, output, and concurrency bounds to providers.
+- Keep local saves behind repository operations. Version save data. Validate revision, turn, and legality for both human and engine commands. Preserve existing data files and reproducible historical fixtures.
 - Run the [Odin checks](README.md#checks) for native changes. Add targeted regression tests when chess rules, persistence, or revision behavior changes.

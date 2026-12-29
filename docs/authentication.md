@@ -1,5 +1,7 @@
 # Native authentication
 
+[Historical online identity plan.](../development/implementation-plan.md) The single-player release uses local profiles and saves. Optional cloud sync is a separate later decision.
+
 ## Development sessions
 
 Run the server with `--dev` and a dedicated native SQLite path. Choose any fixture username of 3 to 24 lowercase letters, digits, or underscores. The server issues a session with a 24-hour expiry and associates repeat fixture sign-ins with the same account. Saved games use a match code. The development listener only binds to loopback. Native fixture storage rejects unmarked populated files.

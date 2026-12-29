@@ -46,41 +46,6 @@ private_and_formal_lines_have_distinct_audiences :: proc(test: ^testing.T) {
 }
 
 @(test)
-owner_local_relay_requires_the_approved_shared_line :: proc(test: ^testing.T) {
-	line := fixture_line("objection-1", .Formal_Objection, .Match)
-	descriptor := Audio_Stream_Descriptor{
-		version = VERSION,
-		stream = line.stream,
-		audience = .Match,
-		origin = .Owner_Local,
-		codec = .Opus,
-		channels = 1,
-	}
-	testing.expect(test, !can_relay_local_audio(FIXTURE_SEATS, line, descriptor, "alder", FIXTURE_REVISION, FIXTURE_NOW_MILLIS))
-	line.allow_local_audio = true
-	testing.expect(test, can_relay_local_audio(FIXTURE_SEATS, line, descriptor, "alder", FIXTURE_REVISION, FIXTURE_NOW_MILLIS))
-	testing.expect(test, !can_relay_local_audio(FIXTURE_SEATS, line, descriptor, "birch", FIXTURE_REVISION, FIXTURE_NOW_MILLIS))
-	audiences := [?]Audience{.Owner, .Unspecified}
-	for audience in audiences {
-		mismatch := descriptor
-		mismatch.audience = audience
-		testing.expect(test, !can_relay_local_audio(FIXTURE_SEATS, line, mismatch, "alder", FIXTURE_REVISION, FIXTURE_NOW_MILLIS))
-	}
-	bad_codec := descriptor
-	bad_codec.codec = .PCM
-	testing.expect(test, !can_relay_local_audio(FIXTURE_SEATS, line, bad_codec, "alder", FIXTURE_REVISION, FIXTURE_NOW_MILLIS))
-	wrong_stream := descriptor
-	wrong_stream.stream.generation += 1
-	testing.expect(test, !can_relay_local_audio(FIXTURE_SEATS, line, wrong_stream, "alder", FIXTURE_REVISION, FIXTURE_NOW_MILLIS))
-
-	private := fixture_line("conversation-1", .Conversation, .Owner)
-	private.allow_local_audio = true
-	descriptor.stream = private.stream
-	descriptor.audience = .Owner
-	testing.expect(test, !can_relay_local_audio(FIXTURE_SEATS, private, descriptor, "alder", FIXTURE_REVISION, FIXTURE_NOW_MILLIS))
-}
-
-@(test)
 caption_bounds_and_order_are_enforced_before_advancing :: proc(test: ^testing.T) {
 	stream := fixture_line("line-1", .Conversation, .Owner).stream
 	cursor := begin_stream(stream, FIXTURE_LIMITS)

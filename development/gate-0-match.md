@@ -1,6 +1,8 @@
 # Gate 0 match contract
 
-[Odin match contract](../shared/match_contract/contract.odin) defines version 1 authority types. The [development protocol](../shared/native-protocol.md) still carries the current SQLite-backed match commands. Gate 1 integrates the new events with server transactions and implements their wire codec.
+This contract records the Gate 0 prototype. The [active single-player contract](technical-contracts.md) defines local matches and opponent orders.
+
+[Odin match contract](../shared/match_contract/contract.odin) defines version 1 authority types. The [historical development protocol](../shared/native-protocol.md) carried the Gate 0 match commands. The single-player app commits against local chess state.
 
 ## Authority and identifiers
 

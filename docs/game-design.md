@@ -2,45 +2,35 @@
 
 ## Match flow
 
-1. Start a standard chess game with a named roster for each side. The first playable mode is untimed online play between two accounts using a match code. The [development plan](../development/README.md) covers rated human and engine games.
-2. Select any friendly piece to inspect its destinations. The board marks playable moves with solid green markers and moves blocked by king safety with dashed orange markers. On either turn, inspect a piece and talk by quick action, text, or microphone. Pieces express their concerns and loyalties. A candidate preview can draw an objection or bargain.
-3. Commit a legal move on your turn. The first resistance playtest lets the player insist after an objection and change trust. See the [resistance gradient](../development/piece-progression.md#resistance-gradient) for stronger experiments.
-4. Animate the committed move. A capture may trigger one short exchange between the attacker and defender. Show the new game state, turn, history, and material from the accepted server response.
-5. At game end, explain the outcome and surface a few concrete events that changed how the roster trusts the player. Display any Elo change independently.
+1. Start or resume a single-player chess game. Choose an engine difficulty and whether the human roster remembers the game.
+2. Select a friendly piece and inspect available destinations. Show solid green markers for legal moves and dashed orange markers for moves blocked by king safety. Talk to your pieces on either turn through quick actions, text, or the microphone.
+3. Commit a legal move on your turn. The first resistance playtest allows **Insist** after a friendly objection and records the trust effect at commitment. [Resistance and trust](../development/piece-progression.md#resistance-gradient)
+4. Hear the opponent commander call a piece and destination. The piece can obey, plead, or refuse, and other pieces can respond. After a refusal, the commander may randomly insist or order a different legal move in the first playtest. Animate the move and any capture after the local match authority commits it. [Engine opponent](../development/engine-opponent.md)
+5. Show the outcome, difficulty, personal rating change, and concrete events that affected the human roster.
 
 ## Piece identity and personality
 
-Each player keeps one roster across colors. Assign a stable ID to each of its 16 original pieces, including eight distinct pawn identities. A match instance links its piece ID to its current role and square. A promotion changes role and preserves identity, experience, and voice profile. A capture ends participation in the current match. The roster piece returns in its original role for the next game.
+The human has one roster across colors. Its 16 pieces have stable IDs, including distinct IDs for each pawn. A match instance links each piece to a current square and role. Promotion changes the active role and retains identity, experience, and voice. A captured piece leaves the board for the current match and returns in its original role for the next game.
 
 | State | Examples | Lifetime |
 | --- | --- | --- |
-| Authored profile | Name, phrasing, courage, ambition, anxiety, opportunism, voice profile | Roster and customization |
-| Learned tendencies | Bounded changes to confidence, risk tolerance, or tendency to object whenever evidence repeats | Across games |
-| Match state | Captures made, recent danger, pride, stress, last spoken turn | One match |
-| Relationship | Trust score and recent evidence per player, roster, and piece | Across games |
+| Authored profile | Name, phrasing, courage, ambition, anxiety, opportunism, voice | Roster or match profile |
+| Learned tendencies | Changes to the human roster's confidence and risk tolerance from repeated evidence | Across human roster games |
+| Match state | Recent moves and captures, danger, pride, stress, last spoken turn | One match |
+| Relationship | Commander trust, peer trust, and recorded game evidence | Across human roster games |
 
-Use seeded profile defaults. Players edit names and voices. Personality evolves through play and remains read-only. Apply those edits to the next match so the current replay retains its versioned profile.
+Players edit their own pieces' names and voices. The opponent's pieces have match identities and visible reactions. Their side uses authored traits and match-local context for audible continuity. The lifetime roster ledger belongs to the human.
 
-Use bounded numeric traits and editable thresholds. Persistent learned tendencies change on repeated observations. Match confidence rises after captures and decays across quiet moves. A brave knight with high trust might volunteer to trade for a decisive attack. A scared bishop might plead to stay covered. An opportunistic rook might ask the commander to send another piece instead. The bargain carries the social effects in the [allegiance plan](../development/allegiances.md). An arrogant piece can take credit for a capture while the tactical transcript preserves the facts.
+A brave knight might volunteer for a trade. A frightened bishop might plead to stay covered. A rook might ask the commander to risk somebody else. The human roster can learn from these instances through its [bargain and allegiance rules](../development/allegiances.md). The opposing side can express similar traits through audible reactions to orders and captures.
 
-Start with one response per preview and a shared cooldown for unsolicited speech. Choose the speaker and dialogue intent in deterministic game code, then ask the model to phrase the line. Store just enough recent dialogue history to avoid repeats. Offer captions, mute, skip, dialogue frequency, and a reduced-motion setting.
+## Trust and personal rating
 
-## Trust and Elo
+Trust measures whether a piece expects the human to use it well. Tune it through evidence from justified sacrifices, repeated avoidable losses, the outcome, and decisions that changed a piece's risk. Analysis supports tactical assessments with comparable evidence. An unknown assessment has no tactical trust effect.
 
-Persistent trust answers whether a particular piece expects a particular player to use it well. Start with a neutral score. A proposed first tuning pass uses a 0–100 scale centered at 50 and a maximum change of five points per completed eligible game per piece. Store the score with versioned evidence for the change.
+Obliviate skips lifetime appraisal, personality, statistics, and relationship changes for the human roster. The match and eligible personal rating still settle. [Piece progression](../development/piece-progression.md), [Rating and settlement](../development/elo.md)
 
-- Using a piece in a verified favorable trade or a sound sacrifice contributes positive evidence even when it was captured and the match was lost.
-- Repeated severe, avoidable losses of that piece contribute negative evidence when the analysis compares the committed move against available legal alternatives and identifies the consequence.
-- Pieces also get a smaller shared signal from the completed game's result and the player's observed decision quality. This lets uninvolved pieces learn over time while the pieces involved in key moves react more strongly.
-- The engine must supply comparable, sufficiently complete analysis for tactical evidence. Missing analysis and ambiguous evaluations produce no tactical change.
-- All played games teach their pieces unless a player chooses Obliviate for their roster before play. Apply changes once per completed game and cap repeated evidence from the same tactical sequence.
+## Board and presentation
 
-For example, a knight that accepts a verified sacrifice can end the match at a higher trust tier and volunteer sooner the next time. A different knight can distrust the same player after several avoidable losses. Trust affects tone, the frequency of objections, and willingness to volunteer. It grants no move, time, or material advantage.
+Treat chess as an 8×8 logical grid. The angled Raylib board supports orbit and zoom. Optional capture close-ups and inspection use position state and owner-provided assets. Keyboard controls, captions, and reduced motion keep the board playable. [Rendering plan](../development/board-rendering.md)
 
-Elo measures completed Wizards Chess games against human and engine opponents in the same pool. Each eligible result updates ratings once. A player who chooses Obliviate retains the result and Elo and skips lifetime piece progress and stats for that roster. [Rating and settlement](../development/elo.md)
-
-## 2.5D interaction
-
-Treat the 8×8 position as a flat coordinate grid. The native Raylib board starts at an angle and supports free rotation and zoom. The [rendering plan](../development/board-rendering.md) covers optional capture close-ups and close inspection. Keep picking, legal highlights, and the accessible board keyed to logical squares. Support keyboard selection, touch, captions, and an immediate board update when animation is skipped or reduced motion is enabled.
-
-Consume committed move events with source and destination squares, captured piece and square, promotion, and any rook movement for castling. The renderer can stage approach, contact, and settlement. En passant animates the victim on its actual square. A move settles to the server snapshot if animation runs late, loses an asset, or is skipped. The project owner defines all models, sprites, visual styling, and choreography.
+Render committed moves with origin, destination, capture square, promotion, and any rook movement. En passant uses the actual captured pawn's square. A declined order supplies dialogue and no capture animation. Skip or resume settles the renderer to the latest committed position.

@@ -1,33 +1,33 @@
 # Technical contracts
 
-The [Gate 0 handoff](gate-0.md) lists the version 1 match, identity, and voice packages and their fixtures. This page specifies service responsibilities and planned release endpoints. The [native protocol](../shared/native-protocol.md) documents the running development routes.
+The app uses one desktop process and a local engine worker. The [Gate 0 contracts](gate-0.md) provide reusable Odin types and fixtures. The [v1 archive](../docs/data-migration.md) stores the implemented game state.
 
 ## State ownership
 
-| State | Authoritative owner | Readers |
-| --- | --- | --- |
-| Position, legal moves, captures, result, clocks, move order | Odin match service | Board, history, engine jobs, social match links |
-| Players, human friends and challenges | Account and social storage | Match creation, lobby, player profile |
-| Stable piece identities, roster settings, commander trust, peer trust, bargains, move assessments | Progression service and match reaction policy | My pieces, match-start roster binding, post-game review |
-| Result eligibility, rating history, current Elo | Rating service | Lobby, challenges, profiles, result screen |
-| Tactical evaluations | Engine adapter and analysis storage | Internal self-preservation facts and post-game progression |
-| Line and audio delivery | Dialogue and voice services | Authorized match UI, captions, sound |
-| Camera, playback, local selection | Native client | Presentation only |
+| State | Owner |
+| --- | --- |
+| Position, turn, legal moves, capture, clocks and final result | Local match authority |
+| Candidate move | Engine worker, bound to match revision and locked difficulty |
+| Opponent order, refusal and resolution | Local opponent turn policy |
+| Stable human profile and piece IDs, match IDs and historical records | Local save repository |
+| Commander trust, peer allegiance, piece statistics and assessment evidence | Human roster progression |
+| Personal rating, anchor and receipt | Local result settlement |
+| Dialogue, caption and audio stream state | Dialogue and playback adapters |
+| Camera controls, selection, animation and presentation | Raylib client |
 
-The development store persists ordered UCI moves and accepted draw claims. The shared rules derive the board and outcome. Keep the existing conditional write on match revision. Extend it with an immutable committed move record written as part of the same transaction as the position or move log. Workers can see a committed event only after this transaction succeeds. A declined preview, stale submission, rejected move, or blocked destination cannot increment ply or write a capture.
+A move commit records the new revision, UCI move, resulting position facts, and any capture, castling or promotion event. Both sides go through the same authority. A terminal result is an independent fact of the final position. Engine search and synthesis operate outside the commit.
 
-## Stable identifiers and versions
+## Match and save records
 
-- Use an opaque player ID for new social and progression records. Map existing account handles and auth identities to it without changing ownership. Keep handles as display and lookup fields.
-- Use stable `rosterPieceId` across games and `matchPieceId` within a match. Bind each match piece to an owner, side, initial square, role, and versioned roster profile at setup.
-- Store each seat's memory policy as `remember` or `obliviate`. Lock it before the first move. Progression jobs test that seat's policy before writing any lifetime stats or relationships. Rating settlement reads the result regardless of either memory choice.
-- Use `matchId` and `revision` for commands and snapshots. A seat claim or other non-move update can advance revision. Use `ply` for half-move ordering and event replay. Position zero has ply 0.
-- Capture rule-set versions at the point where they matter. Match format and disclosed timing settings belong to match creation. Analysis and progression records carry evaluator and ruleset provenance. A replay resolves immutable event facts from the match history.
-- Allocate opaque `eventId` values with unique natural keys for retries, for example `(matchId, ply)` for committed moves. IDs are identifiers only. The server authorizes identity and visibility independently.
+- A match has an opaque ID, human color, starting position, ordered UCI moves, revision, ply, rules version, difficulty preset and version, engine build, calibrated rating anchor, and human roster memory policy.
+- Bind human roster piece IDs to match piece IDs before the first move. Opponent pieces use match IDs and character context with the same capture and promotion rules.
+- Revision identifies authoritative state. Ply counts committed half-moves. Dialogue, pending orders, and rejected moves do not increase ply.
+- Store the match's pending opponent order and any recorded refusal resolution at the appropriate revision. Resume an incomplete turn from persisted events without choosing a different random outcome. Exclude raw microphone input and provider credentials from save files.
+- Keep save versions separate from opponent, rating, and progression policy versions. Persist results and any related settlement references transactionally. Deduplicate rating and trust writes by match and event identities.
 
 ## Shared event examples
 
-A committed move may carry the following data. A client receives the actual result and authoritative position through the snapshot or subscribed state.
+A committed move carries the actual source, destination, and optional capture and rook displacement. A move that promotes retains the same match piece ID. The example uses the established Gate 0 field shape.
 
 ```json
 {
@@ -43,49 +43,27 @@ A committed move may carry the following data. A client receives the actual resu
   "moverId": "white_e_pawn",
   "from": "e5",
   "to": "d6",
-  "capture": {"pieceId": "black_d_pawn", "square": "d5"},
+  "capture": { "pieceId": "black_d_pawn", "square": "d5" },
   "promotion": null,
   "rookMove": null,
   "decision": null
 }
 ```
 
-Castling includes `rookMove` with `pieceId`, `from`, and `to`. Promotion includes the new role and keeps `moverId`. Quiet moves use a null capture. Terminal outcomes use a separate `matchFinished` event with result, reason, final revision, final ply, and fixed rating and memory policy references. Keep outcome independent of rating settlement and pending analysis.
+A result references the final revision and ply, human seat, adjudicated outcome and reason, difficulty and rating policy, and memory choice. It can be displayed before assessment or settlement finishes.
 
-An accepted move can reference a valid bargain or override ID previously bound to that game revision and candidate. The relationship service emits separate versioned effects for a bargain's commitment and later attributable capture, and for an override's commitment penalty and verified partial recovery. Include the cause event ID, stage, recipient ID and type, and reason. The active match can project working trust from these events. Only remembering rosters roll them into lifetime state.
+## Turn and dialogue commands
 
-| Proposed read or command | Contract notes |
+| Event or command | Contract |
 | --- | --- |
-| Match snapshot | Project pieces, legal and blocked previews, history, and result. Include a match roster map and the latest event cursor. |
-| Ordered events after a cursor | Return stable order, a bounded page, and a cursor. On a gap or expired history, require a fresh snapshot. Existing polling can use this read. Evaluate asynchronous delivery for voice and ordered events independently of the move transport. |
-| Piece reaction preview | Caller sends match ID, revision, legal UCI candidate, and request ID. Authorize by seat and turn. Return a reaction, bargain proposal, pending status, or unavailable status. Keep analysis private from live players. |
-| Order locked | Server event tied to seat, candidate revision, and idempotency key. It can be shared before a legal move commits and does not advance ply. The shared announcement carries the ordered piece and destination. |
-| Bargain or override | Bind a server-issued offer ID to the current position, chosen response, speaker, substitute, and any later verified fulfillment. Return a new reaction state without advancing ply. |
-| Caption and speech relay | Server-issued event ID, speaker, audience, caption, sequence and explicit media type. The relay verifies the sender and every subscriber. A selected local profile may supply bounded compressed audio for a shared line. Private mic input and transcripts have an owner-only route. |
-| Piece conversation and spoken order | Authorize a piece conversation on either turn. Speech input has a scoped mic session and creates a transcript. A move draft includes current revision and candidate. Screen confirmation submits through the existing move command. |
-| Roster list and piece detail | Overview is readable by the owner and currently accepted friends. Verify friendship on each protected read. Keep detailed evidence private under the current policy. Only owners can change names and voices. Settings updates carry the current settings version. |
-| Match review and rating receipt | A rated result and tactical review can finish independently. Each response reports its own status and provenance. |
-| Friends and challenges | Use the operations in [Friends and challenges](friends-and-challenges.md). Accepting a challenge returns the same match on retry. |
+| Opponent search | Send a read-only position, revision, ordered history and difficulty profile. The reply supplies a candidate move. Validate it before use. |
+| Opponent order | Record order ID, piece, proposed legal destination, revision and trigger. Deliver the audible beat independently of the move. |
+| Opponent response | Use the linked order ID, speaker, intent and reaction event ID. The opponent context contains only match facts needed for the audible exchange. |
+| Refusal resolution | Record the original order and either insistence or a legal replacement, using the first playtest's seeded random policy. The chosen move still goes through normal validation. |
+| Voice display | Ordered caption and optional audio tagged by speaker, origin, generation and sequence. Cancel stale move-bound streams on revision change. |
+| Human conversation | Authorize a friendly target on either turn. Submit a move only through the normal move command after on-screen confirmation. |
+| My Pieces and result review | Read the local profile's roster and evidence. Edit names and voices only. Keep rating receipts and pending assessment visible separately. |
 
-## Voice fixture envelopes
+## Acceptance fixtures
 
-| Event | Proposed fields |
-| --- | --- |
-| Dialogue authorization | Match and line ID, generation, speaker piece ID, owner seat, optional revision and offer ID, approved intent, audience, expiry |
-| Caption segment | Line ID, generation, sequence, approved UTF-8 text, whether this is the final segment |
-| Audio stream descriptor | Line ID, generation, renderer origin, audience, codec and channel count, optional recording version |
-| Audio chunk | Line ID, generation, sequence, presentation time, end marker, bounded encoded payload |
-| Conversation input | Match ID, supplied target, optional current revision, idempotency key, typed text or authenticated final transcript ID |
-
-The server issues authorization before any shared line. The relay looks up the authorized audience for every publication and subscription. A client-supplied audience field has no authority. Consent and mute decisions affect playback or eligible submissions. Lane fixtures include interrupted audio, late chunks from a previous generation, and a private line sharing the same match and revision as a public line, and an announced order that ends in refusal with no committed move.
-
-## Transactions and retries
-
-1. **Commit a move or finish a match.** Check seat, current revision, turn, full legality, and clock if applicable. Write decisive facts and pending work together. Keep engine calls, dialogue generation, speech generation, and animation outside the transaction.
-2. **Read pending work.** In the initial single-process deployment, use a bounded worker and durable rows covering job identity, state, attempt count, lease expiry, and next attempt time. A restart can pick up expired leases. Preserve stable ordering where a consumer needs it. Later transport or database changes preserve these semantics.
-3. **Settle a rating or progression change.** Update the ledger and its materialized summary in the same transaction. Guard by a unique event key so retries cannot apply Elo or trust twice. Reserve provider budget before each billable attempt. A crash after an external response can repeat the call, so retain and count an uncertain attempt in the budget.
-4. **Catch up the native client.** Accept newer snapshots by revision, discard stale async responses, deduplicate events by ID, and snap to the latest board after a replay gap. Match clocks and current turn follow the latest authoritative state while presentation catches up.
-
-## Contract fixtures
-
-The [match fixtures](gate-0-match.md) cover committed moves and captures, special moves, replay, terminal outcomes, mixed memory policies, and settlement inputs. The [identity fixtures](gate-0-identity.md) cover account proof and historical replay. The [voice fixtures](gate-0-voice.md) cover private and shared lines, stream limits, off-turn conversation, and spoken order confirmation. The [baseline checks](gate-0.md#baseline-evidence) cover the current database and desktop transport.
+Use shared chess fixtures for quiet moves, check and blocked previews, castling, en passant, promotions, capture and terminal results. Add a scripted engine with a stale response, an illegal reply, and a canceled search. Cover normal orders, a plea, insistence, a replacement order, no legal alternative, and resume after a refusal. Verify the same commit history with speech on, mute, skip, and speech provider failure. Cover rating idempotency and the difference between remembered and Obliviate roster writes.

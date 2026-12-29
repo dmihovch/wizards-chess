@@ -1,4 +1,6 @@
 /build/
+/wizards-chess
+/wizards-chess.exe
 .env
 .env.*
 /var/

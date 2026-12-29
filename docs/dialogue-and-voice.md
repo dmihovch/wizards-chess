@@ -13,7 +13,7 @@ A piece selects a voice profile by internal ID. The profile specifies a locale, 
 | Recorded cues with synthesis | Use an eligible recorded cue first. Synthesize dynamic lines through the configured fallback. |
 | Captions | Present the approved caption and interaction controls. |
 
-The server selects the speaker, intent, audience, and legal social actions. Optimistically rendered audio or voice text has no authority over the result. The native client plays normalized events with speaker, caption, sequence, origin, revision, and optional stream or recording reference.
+The local match and dialogue rules select the speaker, side, intent, and social action. Optimistically rendered audio or voice text has no authority over the result. The native client plays normalized events with speaker, caption, sequence, origin, revision, and optional stream or recording reference.
 
 ## Record and assemble lines
 

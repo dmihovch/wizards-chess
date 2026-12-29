@@ -1,6 +1,8 @@
 # Gate 0 contract review
 
-Gate 0 provides versioned fixtures for parallel development. The current application uses the [loopback development protocol](../shared/native-protocol.md). Production identity, rating, progression, and voice are scheduled in the [implementation plan](implementation-plan.md).
+This report records the two-client prototype accepted before the single-player pivot. Consult the [active plan](implementation-plan.md) for the new Gate 1 dependencies.
+
+The checks below apply to the Gate 0 revision `a082e4f`. That prototype used the [historical loopback protocol](../shared/native-protocol.md). The current desktop runtime and save format are described in the [active plan](implementation-plan.md).
 
 ## Integrated contracts
 

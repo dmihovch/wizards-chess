@@ -1,5 +1,7 @@
 # Native development protocol
 
+This historical protocol applies to the retired two-seat development fixture in Git revision `a082e4f`. The current app uses [local saves](../docs/data-migration.md).
+
 The Odin client uses JSON over loopback HTTP. The server binds to `127.0.0.1`. `GET /healthz` returns readiness, and `POST /v1/command` accepts one command with a content length. The shared limits are 8 KiB per command and 256 KiB per response. The transport is for the desktop client and fixture testing.
 
 | Action | Required fields | Result |

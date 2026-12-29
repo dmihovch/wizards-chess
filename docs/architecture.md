@@ -1,23 +1,16 @@
 # Architecture
 
-## Runtime packages
+The native Odin app hosts the chess authority and presents it through Raylib. One human plays a built-in engine. Both sides commit through `shared/chess`. The engine runs bounded search on a worker and returns a candidate for the current match generation and ply.
 
-| Location | Responsibility |
+| Package | Responsibility |
 | --- | --- |
-| `client/` | Raylib window, camera, picking, presentation, temporary UI state, and libcurl requests off the render thread |
-| `server/` | Loopback development listener, test sessions, command authorization, turn and revision checks, match repository |
-| `server/sqlite/` | Narrow bindings for the SQLite C API |
-| `shared/chess/` | Position representation, pseudo-legal previews, legal moves, receipts, and result calculation |
-| `shared/protocol/` | Bounded development command and response types |
+| Repository root | Executable entry point for `odin run .` and `odin build .` |
+| `client/` | Game flow, desktop input, local commits, model loading, and presentation |
+| `shared/chess/` | Position, previews, legal moves, outcomes, and bounded engine search |
+| `shared/local_data/` | Versioned match archives, replay validation, atomic writes, import and export |
+| `shared/match_contract/` | Reusable types and fixtures for later match and progression work |
+| `shared/voice_contract/` | Optional dialogue and speech adapter contracts and local stream fixtures |
 
-The server accepts a command from one seat, reconstructs the authoritative position from its ordered UCI move log, validates chess and revision, and conditionally commits an updated log or draw. The client retains the current projection for immediate input and presentation. It replays confirmed history and begins motion after receiving the commit. The two clients run independently. The development listener binds to loopback and serves a JSON protocol for the native app. [Implemented command format](../shared/native-protocol.md)
+A move becomes visible after its new history is saved. If saving fails, the app restores the previous position and leaves the old save available. The current match is the last item in the profile. Resuming derives the board and outcome from the saved move history.
 
-## Production separation
-
-Keep the authoritative server headless. Put release transport, authentication, match, rating, progression, social, and provider work behind their respective boundaries. Use a transaction for the position update and durable event. A worker can read that event after commit. Analysis, speech and animations may arrive independently. Store stable player and piece IDs and version the payload and policy used by each result. [Technical contracts](../development/technical-contracts.md)
-
-Start with a single Linux server and a persistent SQLite volume. Isolate repository operations so a PostgreSQL adapter can preserve transaction, compare-and-set, and job semantics. Use serialized writes at the development boundary. Load-test production concurrency before deployment.
-
-The desktop runs the selected local inference adapters. Cloud calls and private engine analysis use server-owned configuration. The server authorizes access to a conversation, caption, or encoded audio event. The [AI specification](../development/ai-and-voice.md) defines Local, Cloud and Hybrid behavior and trust boundaries.
-
-Native application identity maps a verified provider subject to a stable game account. Steam authentication can use the same linking interface. [Authentication](authentication.md), [Data migration](data-migration.md)
+The local profile is the durable source of game state. Players can move it between machines through explicit export and import. Optional AI providers may process prompts or audio when configured. Their requests and API keys are separate from the save repository. [Saves and export format](data-migration.md), [AI and voice](../development/ai-and-voice.md)

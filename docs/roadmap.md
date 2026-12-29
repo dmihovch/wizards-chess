@@ -1,27 +1,21 @@
 # Roadmap
 
-The [implementation plan](../development/implementation-plan.md) assigns workstreams, dependencies, gate exit criteria, and acceptance fixtures.
+The [implementation plan](../development/implementation-plan.md) defines the workstream boundaries and gate checks.
 
-## Native foundation
+## Play against an engine
 
-- Odin server, native Raylib client, shared chess rules, and a dedicated SQLite development database.
-- Two separate fixture sign-ins, a match code, one account per seat, and saved untimed matches.
-- Angled board, supplied GLB models with functional fallbacks, orbit, zoom, legal and blocked destinations, capture movement, promotion, and supported draw claims.
+- Open one native app, start a game, select the engine difficulty, and play a standard match.
+- Hear scripted orders, assent, pleading, refusals, and nearby reactions. A refusal can lead to random insistence or another legal order.
+- Preserve shared chess validation, legal and blocked markers, orbit and zoom, and supplied models.
 
-## Online foundation and migration
+## Local saves and personal progression
 
-- Release identity integration for Google, GitHub, and Discord with a Steam adapter contract.
-- Migrate existing accounts and saved games. Verify access and replay, container or service packaging, TLS, and backup restoration.
-- Implement username lookup, friend requests, challenges, rematches, reconnect, resignation, draw offers, and rated timing.
+- Resume saved games and review completed results by difficulty. Keep one personal rating against calibrated engine levels.
+- Add **My Pieces**, supporting evidence, one persistent human roster across colors, and independent Obliviate for each new game.
+- Track classification of good moves, blunders, and sacrifices through separate tactical assessment.
 
-## Progression and dialogue
+## Living pieces and release
 
-- Add Stockfish evaluation and an engine opponent in the shared rating pool. Record Elo through a duplicate-safe result ledger.
-- Add persistent piece identities, events for trust and directed allegiance, configurable objections and bargains, and per-roster Obliviate.
-- Build My Pieces and match review. Expose evidence and coverage subject to owner and friend permissions.
-- Stream original British dialogue and voice in Local, Cloud, and Hybrid. Support owner recordings, both open mic scopes, confirmation for spoken orders, and authorized caption and audio relay.
-
-## Presentation and distribution
-
-- Support inspection, optional capture close-ups, authored capture animations, flat controls, and reduced motion.
-- Package and release first on Windows and Linux, with Steam as the primary distribution target. Add macOS after platform and signing checks.
+- Playtest human bargains, override effects, opponent reactions and authored personalities.
+- Stream original British voices with Local, Cloud and Hybrid provider profiles. Support owner recordings, captions, mute, both open mic scopes, and spoken confirmation.
+- Verify board modes and optional capture close-ups. Release on Windows and Linux first with Steam as the primary path. Plan macOS after the first release targets.

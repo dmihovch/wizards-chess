@@ -1,68 +1,54 @@
 # Wizards Chess
 
-Wizards Chess is an online desktop chess game about commanding a roster of living pieces. The client and authoritative server use Odin. Raylib renders the angled board. Windows and Linux are the first release targets. macOS follows.
-
-## Repository
-
-| Directory | Purpose |
-| --- | --- |
-| [client/](client/) | Native application, input, camera, models, and network client |
-| [server/](server/) | Authoritative match commands, sessions, and SQLite storage |
-| [shared/](shared/) | Chess rules, match replay, and native protocol |
-| [assets/](assets/) | Owner-supplied chess models and their license files |
-| [docs/](docs/) | Architecture, development setup, research, and migration |
-| [development/](development/) | Product specifications and parallel implementation gates |
+Wizards Chess is a native single-player chess game in Odin and Raylib. The app currently plays legal matches against a built-in engine at three difficulty levels. The [development plan](development/README.md) covers living pieces, voice, personal rating, and the persistent roster.
 
 ## Run on Linux
 
-Install the Odin toolchain with `vendor:raylib` and `vendor:curl`, Clang, and the Linux SQLite, curl, OpenGL, and X11 runtime libraries. This repository was built with Odin `dev-2026-11:47a5e4666`. Run from the repository root so the client can find the models.
+Install Odin with its Raylib bindings, Clang, and the Linux OpenGL and X11 libraries. Launch the app from the repository root.
 
 ```sh
-mkdir -p build var
-odin build server -out:build/wizards-server
-odin build client -out:build/wizards-chess
-./build/wizards-server --dev var/native-dev.sqlite
+odin run .
 ```
 
-In two other terminals, launch `./build/wizards-chess`. Sign in as different test usernames, such as `player_one` and `player_two`. In the first client, create a match and copy its code. In the second, paste the code and choose **Join match**. Each client controls only its seat. To resume a match after a restart, sign in under the same test username and join using its match code.
+To build the executable, run `odin build .`. Odin names the executable after the checkout folder and puts it in the repository root.
 
-A solid green marker indicates a legal destination. An orange dashed marker indicates a move the piece could make if king safety allowed it. Right drag to rotate, scroll to zoom, and press **R** to reset. Castling, en passant, promotion, checkmate, and draw state use the shared rules package.
+Choose a difficulty and color, then select **New game**. The app saves each committed move locally and opens the most recent game on restart. A solid green marker indicates a legal destination. An orange dashed marker indicates a move blocked by king safety. Right drag to orbit, scroll to zoom, and press **R** to reset.
 
-The current implementation supports local development over loopback. Google, GitHub, Discord, Steam distribution, public hosting, rated results, friends, trust, and AI voice have implementation gates. Existing account and match data follow the [migration plan](docs/data-migration.md).
+## Run on Windows
 
-## Windows client build
-
-With the Odin toolchain and the Windows SDK installed, run this from the repository root in PowerShell. For local development on Windows, use the [Linux server commands](#run-on-linux) inside WSL 2 and keep localhost forwarding enabled. Build and run the client from a Windows checkout. The initial headless deployment target is Linux. [WSL networking](https://learn.microsoft.com/en-us/windows/wsl/networking#accessing-linux-networking-apps-from-windows-localhost)
+Install Odin with its Raylib bindings and the Windows SDK. Launch the app from the repository root in PowerShell.
 
 ```powershell
-New-Item -ItemType Directory -Force build
-odin build client -out:build/wizards-chess.exe
-.\build\wizards-chess.exe
+odin run .
 ```
 
-Pass the development server's port as the client's first argument if it differs from 8080. The matching server port is its optional final argument.
+Use `odin build .` to produce the `.exe` in the repository root.
+
+## Transfer your saves
+
+Open **Save data**, enter a path for the archive, and choose **Export**. Copy the JSON file to the other machine. Open **Save data** there, enter the file's path, and choose **Import**. Confirm **Replace local data**. The app backs up an existing local profile before replacing it. Export includes the current game, earlier games, their move histories, and the saved color, difficulty and draw state. [Local saves and archives](docs/data-migration.md)
 
 ## Checks
 
 ```sh
 odin test shared/chess -warnings-as-errors
-odin test server -warnings-as-errors
-odin check client -target:windows_amd64 -warnings-as-errors
-odin build client -out:build/wizards-chess -warnings-as-errors
-odin build server -out:build/wizards-server -warnings-as-errors
+odin test shared/local_data -warnings-as-errors
+odin test client -warnings-as-errors
+odin test shared/match_contract -warnings-as-errors
+odin test shared/voice_contract -warnings-as-errors
+odin check . -target:windows_amd64 -warnings-as-errors
 ```
 
 ## Project guide
 
 | Document | Scope |
 | --- | --- |
-| [Development specifications](development/README.md) | Elo, roster, trust, friends, AI, voice, native scene, and implementation gates |
-| [Game design](docs/game-design.md) | Product behavior and tabletop inspiration |
+| [Development specifications](development/README.md) | Engine, rating, roster, voice, and implementation gates |
+| [Architecture](docs/architecture.md) | Local match authority, engine, and save repository |
+| [Engine opponent](development/engine-opponent.md) | Difficulty, legal orders, and opposing piece reactions |
+| [Local saves and archives](docs/data-migration.md) | Save location, export and import, and older files |
+| [Chess rules](docs/chess-rules.md) | Legality, previews, and results |
+| [Game design](docs/game-design.md) | Product behavior and inspiration |
 | [Book research](docs/book-research.md) | First-book chess scene and later references |
-| [Architecture](docs/architecture.md) | Native runtime and authority boundaries |
-| [Chess rules](docs/chess-rules.md) | Legality, previews, result coverage, and future rated rules |
-| [Authentication](docs/authentication.md) | Development fixtures, Google, GitHub, Discord, and Steam |
-| [Data migration](docs/data-migration.md) | Preservation and verification of prior accounts and games |
-| [Native protocol](shared/native-protocol.md) | Development commands and response semantics |
-| [Dialogue and voice](docs/dialogue-and-voice.md) | Provider contracts and owner recording workflow |
-| [Deployment](docs/deployment.md) | Release gates, low-cost hosting, and database migration |
+| [Dialogue and voice](docs/dialogue-and-voice.md) | Optional provider contracts and owner recording workflow |
+| [Deployment](docs/deployment.md) | Desktop build and packaging |

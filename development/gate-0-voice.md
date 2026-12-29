@@ -1,6 +1,8 @@
 # Gate 0 voice contract
 
-The version 1 Odin contract and offline fixtures live in [shared/voice_contract](../shared/voice_contract/). The existing desktop and server protocol still uses its development match commands. Provider connections, publication, microphone capture, playback, and recording distribution require later gates.
+This contract records the Gate 0 two-client voice fixtures. The [single-player voice plan](ai-and-voice.md#authority-and-audible-scope) defines which opposing events the human player hears.
+
+The version 1 Odin contract and offline fixtures live in [shared/voice_contract](../shared/voice_contract/). This report records fixture behavior from Git revision `a082e4f`. Provider connections, publication, microphone capture, playback, and recording distribution require later gates.
 
 ## Ownership and adapters
 

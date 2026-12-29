@@ -1,6 +1,6 @@
 # Piece friendships, bargains, and betrayal
 
-The playtest direction includes a persistent roster whose members can form friendships, change allegiances, and react to how their commander treats other pieces. Trust in the commander and trust between pieces are separate. A piece can trust its commander more after being spared while losing standing with its friends for asking someone else to take the risk.
+Members of the human's persistent roster can form friendships, change allegiances, and react to how their commander treats other pieces. Trust in the commander and trust between pieces are separate. A piece can trust its commander more after being spared while losing standing with its friends for asking someone else to take the risk.
 
 ## Starting relationships
 

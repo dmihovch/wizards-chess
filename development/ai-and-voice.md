@@ -2,9 +2,9 @@
 
 ## Voice direction
 
-All pieces speak in British English with a magical, proper register and occasional period phrasing. Character voices vary in age, accent, pace, and temperament. Use original names and lines. Each piece's name and voice can be changed in **My Pieces**. Learned personality and relationships come from play.
+All pieces speak in British English with a magical, proper register and occasional period phrasing. Character voices vary in age, accent, pace, and temperament. Use original names and lines. The human can change their own pieces' names and voices in **My Pieces**. Their pieces' learned personality and relationships come from play.
 
-Stream dialogue and synthesis. Start showing approved captions before audio completes. Compare playback latency with the native board and both clients active. Use live synthesis first and support the owner's recordings through the same voice profiles.
+Stream dialogue and synthesis. Start showing approved captions before audio completes. Compare playback latency with the board and local engine running. Use live synthesis first and support the owner's recordings through the same voice profiles.
 
 ## Inference profiles
 
@@ -18,7 +18,7 @@ Ask the player to choose Local, Cloud, or Hybrid during setup. Keep the profile 
 
 Microphone processing has its own setting. Default to local transcription for every profile and allow an explicit cloud selection. A fully cloud setup uses hosted dialogue, synthesis, and an opted-in hosted recognizer.
 
-Use an **NVIDIA RTX 3070 with 8 GB of VRAM** as the first local GPU benchmark. Exercise the Windows and Linux builds with the board and selected models running together. Record time to first caption, first playable audio, generation rate, peak VRAM, frame timing, device failure, and cancellation. The benchmark is an acceptance target. Determine model sizes and quantization, monitor memory pressure from textures and both stages, and keep a CPU TTS option. Keep model downloads explicit and record their source, digest, size, license, language, and runtime compatibility. Local inference runs on the player's machine. An online match still uses the authoritative server and relays shared dialogue where permitted.
+Use an **NVIDIA RTX 3070 with 8 GB of VRAM** as the first local GPU benchmark. Exercise the Windows and Linux builds with the board and selected models running together. Record time to first caption, first playable audio, generation rate, peak VRAM, frame timing, device failure, and cancellation. The benchmark is an acceptance target. Determine model sizes and quantization, monitor memory pressure from textures and both stages, and keep a CPU TTS option. Keep model downloads explicit and record their source, digest, size, license, language, and runtime compatibility. Local inference runs on the player's machine. The local match authority can run the game with fixture captions when inference is unavailable.
 
 ### Adapter candidates
 
@@ -32,7 +32,7 @@ Use an **NVIDIA RTX 3070 with 8 GB of VRAM** as the first local GPU benchmark. E
 | Cloud voice | Compare a streaming ElevenLabs adapter and an alternate streaming provider using the same approved British voice samples. [ElevenLabs streaming TTS](https://elevenlabs.io/docs/api-reference/text-to-speech/stream), [OpenAI text to speech](https://developers.openai.com/api/docs/guides/text-to-speech) |
 | Cloud transcription | Compare streaming recognition and bounded utterance APIs with background noise and piece names. [OpenAI speech to text](https://developers.openai.com/api/docs/guides/speech-to-text), [Google streaming recognition](https://docs.cloud.google.com/speech-to-text/docs/streaming-recognize) |
 
-AI runtimes are libraries or bounded companion processes. App integrations remain in Odin. Set concurrent work, per-request deadlines, per-account quotas, and a deployment spend ceiling before opening paid providers. Provider secrets stay in server configuration. Prototype models and voice sets are candidates pending [D10](decisions.md#open-choices).
+AI runtimes are libraries or bounded companion processes. App integrations remain in Odin. Set concurrent work, per-request deadlines, per-profile quotas, and a deployment spend ceiling before opening paid providers. A hosted integration keeps project-wide secrets outside the desktop binary. Prototype models and voice sets are candidates pending [D10](decisions.md#open-choices).
 
 ## Adapter contracts
 
@@ -49,15 +49,15 @@ Use application-owned request and event types. Define Odin procedure tables for 
 
 All streamed events carry request ID, sequence, and generation. Late events from superseded operations are discarded. Provider errors return application status and context suitable for the player's visibility. Provider responses carry no commit authority. Fixtures exercise malformed output, missing capabilities, cancellation, expiry, budget exhaustion, and cleanup.
 
-## Authority, streaming, and audience
+## Authority and audible scope
 
-1. An **Inspect**, quick action, text, or finalized speech request names a friendly piece and its current match context. The server validates seat, piece binding, audience, and applicable revision. Either-turn conversations may continue across board revisions. A move-bound objection or bargain expires when the referenced revision changes.
-2. The server selects social intent from trust, learned traits, temporary mood, and allegiance. Private engine evaluations can classify self-preservation risk. Public and private dialogue facts omit engine scores, future lines, and recommended chess moves. A client-side model receives only facts the authenticated seat may read.
-3. The LLM streams candidate text. Buffer and validate complete phrases before publishing captions or sending them to TTS. Validate text size, permitted piece references, and content policy. On a timeout or rejected draft, show a matching authored caption. The server owns speaker, intent, audience, event ID, and bargain terms.
-4. The speech adapter streams approved text to audio. Native playback uses an ordered queue with bounded jitter buffering. Captions and approved choices work while audio is loading, muted, or unavailable. Clock, move submission, and settlement stay independent of inference.
-5. For a shared line rendered locally, send the caption and compressed audio to the server relay. Use a bounded, versioned Opus format for the candidate relay. The server validates sender and seat, event ID, declared audience, caption and chunk sequence, codec, frame size, rate, and budget before forwarding. The recipient sees the approved caption and can mute or use an authored audio fallback. Relayed waveform bytes are untrusted client output. Enable peer-rendered audio after abuse controls, recipient preferences, and reporting tests pass. Cloud lines use the same permission and event contract. [Opus codec](https://opus-codec.org/)
-6. Share a piece's formal objection or bargain and the announcement when a player locks in an order. Deliver the lock-in announcement even if the piece refuses or the order never becomes a committed move. A locked-in order is a presentation event tied to a revision and request ID. A separate server command validates and commits the chess move. Announce the ordered piece and destination to the opponent. Use the locked order's fields and put any objection or outcome in its own event.
-7. Generate private lines for the owning seat only. Keep private free-form conversations, raw microphone input, transcripts, analysis details, and private synth audio out of opponent snapshots, relay topics, and shared replays. A formal bargain can become public with its own approved caption. The conversation that led to it keeps its existing audience.
+1. An **Inspect**, quick action, typed reply, or final transcript identifies a friendly piece and the human's context. The match authority validates the piece and applicable revision. Move-bound objections and bargains expire when their candidate or revision changes.
+2. On the opposing turn, a local rule selects a response from assent, plea, refusal, or other approved reactions to a real order. It can trigger a short exchange with other pieces. Keep match-local temperament and audible history for continuity. [Engine opponent](engine-opponent.md#what-the-player-hears)
+3. The local authority owns the order, speaker, side, intent, and resolution. The language provider phrases bounded, approved facts. Release text by validated phrases and start speech as each approved phrase becomes available. A scripted caption covers failures.
+4. The opponent commander's random choice to insist or use another legal move runs in match logic. Treat spoken output as presentation. Muted, skipped or failed speech leaves the decision and board commit intact.
+5. Play captions and synthesized or recorded audio through a single native queue. The source distinguishes a private human-roster exchange from audible opposing orders and responses. The opponent receives board and engine inputs. Its dialogue context contains only the facts used for its audible reactions.
+
+Keep raw microphone audio, private human conversations, tactical scores, and future engine lines out of the opponent dialogue context. Send only the selected stage's inputs to an opted-in cloud provider. Apply deadlines and bounded queues.
 
 ## Open microphone and spoken orders
 
@@ -69,7 +69,7 @@ Use native capture and playback adapters. Prototype miniaudio for audio device s
 | Transcribe | Render partial text locally and resolve actions only from final text. Default to local transcription. Cloud recognition requires explicit selection. Show the selected processing location and any setup needed. Keep raw input out of request logs and match storage. |
 | Route | Resolve speech to conversation, an ambiguous request, or a move draft. Match move drafts against the current turn and legal candidates. Off-turn speech can affect conversation and mood. |
 | Confirm | Show source, destination, and promotion. Ask the player to resolve ambiguity and confirm on screen. Unconfirmed or stale speech has no chess effect. |
-| Submit | Use the same server command and revision validation as a board click. |
+| Submit | Use the same local move command and revision validation as a board click. |
 
 ## Owner recordings and mixing
 
@@ -79,6 +79,6 @@ Use a voice profile that carries a locale, delivery tags, consent and rights ref
 
 - Use the same dialogue fixture in Local, Cloud, and Hybrid. Verify the settings display execution location, the routing matches, and provider switches preserve the match.
 - Record separate latency for model start, first approved caption, first playable audio, and playback completion on Windows and Linux. Run a cold model load and a warm match session on the target GPU.
-- Verify both seats hear an objection, a formal bargain, and an order lock-in followed by a refusal. Verify a private conversation reaches only its owner and the refusal fixture leaves the board at the same revision until a move is accepted. Reject replayed, unauthorized, and oversized chunks.
+- Verify the human hears an engine order, a refusal, an ally's response, and either insistence or a different order. Verify the refused order does not move a piece and private player input stays out of the opponent's prompts. Reject stale generations and oversized chunks.
 - Verify a hallucinated move request, canceled mic session, unavailable GPU, and vendor timeout leave standard chess and turn ownership intact. Confirm a spoken legal move through the normal command.
 - Assemble an owner recording pack from a full take and a mixed cue. Play each with matching captions through the same profile interface as live audio.

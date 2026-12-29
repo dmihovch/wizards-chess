@@ -8,10 +8,10 @@ The native client loads the supplied low-poly GLB models from `assets/` and fits
 
 ## Playtest behavior
 
-- Compare angled orthographic and mild perspective views with the same positions. Verify square readability, depth occlusion, silhouette recognition, and promotion controls from both seats.
+- Compare angled orthographic and mild perspective views with the same positions. Verify square readability, depth occlusion, silhouette recognition, and promotion controls with the human playing either color.
 - Keep square selection, focus, legal previews, blocked previews, and promotion independent of the camera. Offer a native flat view and keyboard navigation that use the same command path. Use distinct markers with and without color.
 - Inspect a piece on either turn. Frame its current square and expose **Talk** without creating a move. Reset returns to the current seat's default orientation. Steering or zooming exits automatic framing.
-- Treat capture close-ups as optional. **Skip**, reduced-motion settings, or a reconnect settle to the authoritative position immediately. The match clock and input follow the server even if a prior animation is playing.
+- Treat capture close-ups as optional. **Skip**, reduced-motion settings, or restoring a save settle to the authoritative position immediately. The match clock and input follow local match state even if a prior animation is playing.
 - Render the latest revision on reconnect and deduplicate by event identity. A delayed, stale, or rejected move produces no capture playback.
 
 | Event | Presentation |

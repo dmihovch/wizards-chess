@@ -1,6 +1,8 @@
 # Identity and historical migration contract v1
 
-The [identity contract](../shared/identity_contract/) defines relationships between a verified account assertion, the game account, and historical SQLite data. Run its offline fixtures with `odin test shared/identity_contract -warnings-as-errors`. The package performs no HTTP requests or database reads or writes.
+This contract records the two-client identity and migration fixtures. The [single-player plan](implementation-plan.md) starts with a local profile.
+
+The identity contract in Git revision `a082e4f` defined relationships between a verified account assertion, the game account, and historical SQLite data. Its fixtures remain in that revision. The app now uses a [local profile and archives](../docs/data-migration.md).
 
 ## Identity ownership
 

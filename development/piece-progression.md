@@ -8,7 +8,7 @@ A piece's **trust** measures its relationship with the person commanding it. **P
 - Track each pawn and paired piece individually. Promotion preserves the placement ID and roster piece ID and changes the active role for the remainder of the match. The next match starts each roster piece in its original role.
 - A capture ends a placement's board participation. Capture removal, capture dialogue, and a renderer's temporary visible victim refer to the same placement ID. A later match creates a new placement for the same roster piece.
 - Active matches retain their profile settings from match start. Start working trust from a snapshot of persistent trust. Committed bargains, overrides, and captures can change working trust and mood for later dialogue in the same game. Lifetime trust and learned traits appear in the roster after settlement.
-- Historical games without roster IDs remain playable from their stored chess history. [D7](decisions.md#open-choices) decides whether and how to attribute older matches to a roster.
+- Historical games without roster IDs retain their stored chess history. [D7](decisions.md#open-choices) covers a separate historical replay import.
 
 ## Player-facing statistics
 
@@ -52,13 +52,13 @@ after = clamp(before + delta, score minimum, score maximum)
 
 The calibration profile owns weights, thresholds, caps, maximum causal horizon, assessment confidence rules, and whether to decay or recover trust across games. Do not make a new score decisive after a single event until playtests show its effect. A versioned ledger entry stores evidence IDs, applied weights, before and after scores, change reason, and rule version. Prevent duplicate settlement by match, player, piece, assessment revision, and rule version. An analysis retry returning the same evidence must be a no-op. If late evidence changes a previously settled game, record a versioned correction delta or recalculate under an approved replay policy.
 
-Use separate factual and scored layers. Apply per-match factual counters on committed changes and roll up eligible completed games once. Apply tactical trust only when evidence is ready. Show a piece's trust evidence and match link on the roster. Record result eligibility at match start, then derive completion eligibility from adjudicated result. [D7](decisions.md#open-choices) decides historic backfill and local test scope. Live Wizards Chess games count toward Elo independently of progress calculations. Before rollout, playtest caps and rematches so repeated short games or arranged trades cannot inflate progression without the expected effort.
+Use separate factual and scored layers. Apply per-match factual counters on committed changes and roll up eligible completed games once. Apply tactical trust only when evidence is ready. Show a piece's trust evidence and match link on the roster. Record result eligibility at match start, then derive completion eligibility from adjudicated result. Personal rating settles independently of roster progression. Before rollout, playtest caps and rematches so repeated short games or arranged trades cannot inflate progression without the expected effort.
 
 ## Obliviate and roster visibility
 
-Each player can choose **Obliviate** for their own roster before the match. During play their pieces can still converse, bargain, and react in working match state. Afterward their roster skips all lifetime piece statistics, commander trust changes, learned personality, and peer allegiance changes from that match. The other player's roster follows its own choice. The saved chess game, its match history, and both Elo updates persist normally. Freeze the choice before play and enforce it in every progression consumer, including late move assessments.
+The human can choose **Obliviate** before the match. Their pieces can still converse, bargain, and react in the working match state. Afterward their roster skips all lifetime piece statistics, commander trust changes, learned personality, and peer allegiance changes from that match. The match history and any eligible personal rating update are saved. Freeze the choice before play and enforce it in every progression consumer, including late move assessments.
 
-The owner and accepted friends can view the roster and individual trust scores. Detailed reasons, conversation transcripts, and editable settings have separate permissions. Remove friend access to the overview when the friendship ends. Players edit a piece's name and voice. They observe personality changes earned through play.
+The human player views their local roster and individual trust scores in My Pieces. Players edit a piece's name and voice. They observe personality changes earned through play. Opposing pieces use match-scoped identities and audible reactions. The human's roster owns the lifetime ledger.
 
 ## Personality and mood controls
 

@@ -27,7 +27,6 @@ fixture_moves :: proc(test: ^testing.T, fixture: ^Fixture_Match, codes: []string
 	event: Move_Committed
 	for code in codes {
 		move, parsed := chess.parse_uci(code)
-		before := fixture.game.position
 		if !testing.expect(test, parsed && chess.play(&fixture.game, move), code) do return {}
 		receipt := fixture.game.moves[len(fixture.game.moves) - 1]
 		fixture.revision += 1
@@ -54,20 +53,10 @@ fixture_moves :: proc(test: ^testing.T, fixture: ^Fixture_Match, codes: []string
 		fixture.pieces[move.from] = ""
 		fixture.pieces[move.to] = event.mover_id
 
-		// An allied rook transition accompanying a committed king move is the castling displacement.
-		if receipt.piece.kind == .King {
-			from, to := chess.NO_SQUARE, chess.NO_SQUARE
-			rook := chess.Piece{.Rook, receipt.piece.side}
-			for previous, index in before.board {
-				current := fixture.game.position.board[index]
-				if previous == rook && current != rook do from = chess.Square(index)
-				if previous != rook && current == rook do to = chess.Square(index)
-			}
-			if from != chess.NO_SQUARE && to != chess.NO_SQUARE {
-				event.rook_move = Rook_Move{fixture.pieces[from], from, to}
-				fixture.pieces[to] = fixture.pieces[from]
-				fixture.pieces[from] = ""
-			}
+		if rook, castled := receipt.rook_move.?; castled {
+			event.rook_move = Rook_Move{fixture.pieces[rook.from], rook.from, rook.to}
+			fixture.pieces[rook.to] = fixture.pieces[rook.from]
+			fixture.pieces[rook.from] = ""
 		}
 	}
 	return event

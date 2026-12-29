@@ -24,6 +24,8 @@ Workstreams can run in isolated worktrees. The integration lead owns revision, e
 
 **Exit criteria.** The app can start and finish a game against the engine at a selectable difficulty in one app window with a bounded engine worker. The human can hear or read opponent reactions with fixture dialogue. Two scripted refusals exercise both outcomes. Turning off audio preserves the same legal moves and commits. Automated fixtures run without engine downloads or online providers.
 
+The desktop build has authored captions and **Skip dialogue**. Offline checks cover full games at Easy and Hard, both refusal outcomes, stale and illegal replies, and equivalent commits after restarting, skipping, or hiding the captions. A Linux window test reopened a saved refusal and committed the recorded replacement. The Windows amd64 target check passed. Speech playback and a native Windows run remain to be verified.
+
 ## Gate 2. Save, rate, and review
 
 - Save the current board, UCI log, player color, difficulty and policy versions, rating anchor, and any resolved opponent order awaiting commit. Restore the same state after closing and restarting.

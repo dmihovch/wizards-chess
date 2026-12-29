@@ -3,7 +3,6 @@ package client
 import "core:fmt"
 import "core:os"
 import "core:strings"
-import "core:thread"
 import "vendor:raylib"
 import "../shared/chess"
 import "../shared/local_data"
@@ -24,14 +23,22 @@ App :: struct {
 	next_difficulty: local_data.Difficulty,
 	generation: u64,
 	engine: Engine_Job,
+	engine_search: Engine_Search,
 	engine_paused: bool,
+	opponent_exchange: Opponent_Exchange,
+	captions_hidden: bool,
 	data_open, edit_archive, archive_selected, confirm_import: bool,
 	archive_path: [4096]byte,
 	status: string,
 }
 
 main :: proc() {
-	profile_path, lock := open_local_profile()
+	base, base_error := os.user_data_dir(context.temp_allocator)
+	if base_error != nil {
+		fmt.eprintln("Could not find the local application data folder.")
+		os.exit(1)
+	}
+	profile_path, lock := open_local_profile(base)
 	if lock == nil do os.exit(1)
 	defer os.close(lock)
 	defer delete(profile_path)
@@ -59,7 +66,7 @@ main :: proc() {
 	}
 	copy(app.archive_path[:], "wizards-chess-export.json")
 	defer {
-		if app.engine.worker != nil do thread.destroy(app.engine.worker)
+		release_engine_job(&app.engine)
 		delete(app.status)
 		unload_models(&app.models)
 		chess.destroy_game(&app.game)
@@ -75,7 +82,8 @@ main :: proc() {
 	}
 
 	for !raylib.WindowShouldClose() {
-		if !app.data_open do update_engine(&app)
+		elapsed := raylib.GetFrameTime()
+		if !app.data_open do update_engine(&app, elapsed)
 		mouse := raylib.GetMousePosition()
 		if mouse.y >= PANEL_HEIGHT && !app.data_open do update_camera(&app.camera, app_side(&app))
 		camera := board_camera(app.camera)
@@ -84,7 +92,7 @@ main :: proc() {
 		   raylib.IsMouseButtonPressed(.LEFT) && mouse.y >= PANEL_HEIGHT {
 			select_square(&app, square_at_pointer(camera))
 		}
-		app.animation.elapsed += raylib.GetFrameTime()
+		app.animation.elapsed += elapsed
 
 		raylib.BeginDrawing()
 		raylib.ClearBackground(raylib.RAYWHITE)
@@ -125,7 +133,7 @@ select_square :: proc(app: ^App, target: chess.Square) {
 				app.promotion = move
 				app.promoting = true
 			} else {
-				commit_move(app, app_side(app), move)
+				commit_move(app, match_revision(app), .Human, move)
 			}
 			return
 		}
@@ -155,7 +163,15 @@ draw_panel :: proc(app: ^App) {
 		raylib.DrawText(raylib.TextFormat("%s", app.status), 18, 126, 17, raylib.DARKGRAY)
 		raylib.EndScissorMode()
 	} else if !app.data_open {
-		raylib.DrawText("Right drag to orbit  |  Wheel to zoom  |  R to reset", 18, 126, 17, raylib.DARKGRAY)
+		exchange := &app.opponent_exchange
+		index := int(exchange.elapsed / CAPTION_SECONDS)
+		if !app.captions_hidden && index < exchange.count {
+			line := cstring(&exchange.lines[index][0])
+			font_size := min(17, 17 * (raylib.GetScreenWidth() - 36) / max(1, raylib.MeasureText(line, 17)))
+			raylib.DrawText(line, 18, 126, font_size, raylib.BLACK)
+		} else {
+			raylib.DrawText("Right drag to orbit  |  Wheel to zoom  |  R to reset", 18, 126, 17, raylib.DARKGRAY)
+		}
 	}
 }
 
@@ -166,7 +182,7 @@ draw_play_panel :: proc(app: ^App, width: f32) {
 			if button({18 + 82 * f32(index), 54, 76, 28}, names[index]) {
 				move := app.promotion
 				move.promotion = kind
-				commit_move(app, app_side(app), move)
+				commit_move(app, match_revision(app), .Human, move)
 			}
 		}
 		if button({350, 54, 76, 28}, "Cancel") do app.promoting = false
@@ -180,6 +196,9 @@ draw_play_panel :: proc(app: ^App, width: f32) {
 	if button({283, 49, 116, 29}, "Play White" if app.next_side == .White else "Play Black") {
 		app.next_side = chess.opponent(app.next_side)
 	}
+	if button({width - 149, 49, 132, 29}, "Captions off" if app.captions_hidden else "Captions on") {
+		app.captions_hidden = !app.captions_hidden
+	}
 
 	if match := current_match(app); match != nil {
 		position := &app.game.position
@@ -188,6 +207,12 @@ draw_play_panel :: proc(app: ^App, width: f32) {
 			status = outcome_text(app.game.outcome)
 		} else if chess.is_in_check(position, position.turn) {
 			status = "You're in check" if position.turn == match.human_side else "Engine is in check"
+		} else if app.engine_paused {
+			status = "Engine paused"
+		} else if app.opponent_exchange.count > 0 {
+			status = "Opponent orders"
+		} else if position.turn != match.human_side {
+			status = "Engine searching"
 		}
 		label := raylib.TextFormat("%s  |  %s  |  Material %d to %d  |  %d plies",
 			status, difficulty_text(match.difficulty), material_value(position, .White),
@@ -198,12 +223,16 @@ draw_play_panel :: proc(app: ^App, width: f32) {
 				app.engine_paused = false
 				set_status(app, "")
 			}
+		} else if app.opponent_exchange.count > 0 && !app.captions_hidden {
+			if button({width - 141, 84, 124, 29}, "Skip dialogue") {
+				app.opponent_exchange.elapsed = CAPTION_SECONDS * f32(app.opponent_exchange.count)
+			}
 		} else if position.turn == match.human_side {
 			reason := chess.Outcome.Playing
 			if chess.can_claim(&app.game, .Threefold_Repetition) do reason = .Threefold_Repetition
 			if chess.can_claim(&app.game, .Fifty_Move_Rule) do reason = .Fifty_Move_Rule
 			if reason != .Playing && button({width - 120, 84, 103, 29}, "Claim draw") {
-				claim_local_draw(app, reason)
+				claim_local_draw(app, match_revision(app), reason)
 			}
 		}
 	} else {

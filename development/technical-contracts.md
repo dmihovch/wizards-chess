@@ -1,6 +1,6 @@
 # Technical contracts
 
-The app uses one desktop process and a local engine worker. The [Gate 0 contracts](gate-0.md) provide reusable Odin types and fixtures. The [v1 archive](../docs/data-migration.md) stores the implemented game state.
+The app uses one desktop process and a local engine worker. The [Gate 0 contracts](gate-0.md) provide reusable Odin types and fixtures. The [v2 archive](../docs/data-migration.md) stores the implemented game state.
 
 ## State ownership
 
@@ -16,6 +16,8 @@ The app uses one desktop process and a local engine worker. The [Gate 0 contract
 | Camera controls, selection, animation and presentation | Raylib client |
 
 A move commit records the new revision, UCI move, resulting position facts, and any capture, castling or promotion event. Both sides go through the same authority. A terminal result is an independent fact of the final position. Engine search and synthesis operate outside the commit.
+
+In the desktop authority, a revision consists of the active match generation, committed ply and draw-claim state. Starting or restoring a match changes the generation. Engine replies and move commands carry their expected revision. An engine command also requires the recorded order's chosen move. Rendered captions derive from the saved order and the committed board history.
 
 ## Match and save records
 

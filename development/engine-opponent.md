@@ -1,10 +1,10 @@
 # Engine opponent
 
-One human plays one engine. The player selects a difficulty before the game. The current save records the selected level. The rating plan adds pinned engine and refusal policy versions. A resumed match retains that configuration. A new game can use a different preset.
+One human plays one engine. The player selects a difficulty before the game. The save records the level, engine preset version and opponent policy version. A resumed match retains that configuration. A new game can use a different preset.
 
 ## Engine adapter and difficulty
 
-The built-in engine searches one, two, or three plies at Easy, Medium, or Hard with a shared node cap. It receives a position snapshot and returns a candidate to the desktop app. A future UCI adapter can supply the position history to a local Stockfish worker for calibration. Accept a reply for that revision only. The local match authority checks turn and legality before publishing an order or committing a move.
+The built-in engine searches one, two, or three plies at Easy, Medium, or Hard with a 12,000-node cap. The adapter receives the position, committed move history, revision, and preset. A future UCI adapter can supply that history to a local Stockfish worker for calibration. The local match authority checks revision, turn and legality before publishing an order or committing a move.
 
 Prototype progression from beginner to stronger levels with engine options and a bounded search budget. Detect supported options at startup. Stockfish supports a skill setting and an Elo-targeted mode. Treat these as calibration inputs. The in-game level and personal rating use results from the complete opponent behavior, including refusal and random reconsideration. [Stockfish UCI options](https://github.com/official-stockfish/Stockfish/wiki/UCI-Protocol-and-Stockfish-Commands), [Stockfish strength settings](https://official-stockfish.github.io/docs/stockfish-wiki/Stockfish-FAQ.html), [Personal rating](elo.md)
 
@@ -30,13 +30,15 @@ Build the opposing side's visible personality from piece roles, seeded delivery 
 | Replacement order | The commander chooses another legal move. Announce the new piece and destination. The original refused order stays in the conversation history if retained. |
 | Confirmed move or capture | The board animates from the committed event. Nearby pieces may add a short reaction. A recorded capture and a line about a threatened capture remain distinct. |
 
-Use authored captions and fixture voices to verify the sequence before enabling generation. The human player's private conversations and roster evidence stay separate from the opponent context. The engine receives chess inputs and the selected difficulty. Voice and language providers phrase and render the visible social intent.
+The desktop app presents authored captions for the commander's order, piece response, ally reaction and resolution. A piece keeps its original-square identity through movement, castling and promotion. The human player's private conversations and roster evidence stay separate from the opponent context. Voice and language providers phrase and render the visible social intent when integrated.
 
 ## Random refusal resolution
 
 For the first playtest, use a match-scoped random source to choose whether the engine commander insists or replaces a refused order. A replacement is chosen randomly from legal moves other than the refused candidate. If there is no alternative, insist. Bound the trial to one reconsideration per turn. An addressed piece can react to the replacement, then the commander resolves the order without another replacement cycle.
 
-Resolve and record the choice in match logic before rendering it. Persist enough state to recover an in-progress turn after reopening a save. Replay the recorded decision and actual committed move. Muting, skipping, turning off generated speech, and cloud failures leave the same sequence of chess decisions intact. Select refusal frequency and the relative chance of insisting during calibration.
+Policy version 1 uses a match seed and the current ply. The preliminary response weights are five chances in eight for acceptance, two for a plea and one for refusal. After a refusal, insistence and searching for a replacement are equally likely. Calibrate these weights during playtesting.
+
+The app records the choice before displaying a caption. Reopening a save restarts a pending exchange with its original decision. Skipping dialogue or turning off captions advances to the same recorded move. Voice integration should preserve that sequence through mute and provider failure.
 
 ## Acceptance fixtures
 

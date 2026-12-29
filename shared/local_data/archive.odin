@@ -6,11 +6,12 @@ import "core:mem/virtual"
 import "core:os"
 import "core:strings"
 import "../chess"
+import "../match_contract"
 
 ARCHIVE_FORMAT :: "wizards-chess-profile"
-ARCHIVE_VERSION :: 1
+ARCHIVE_VERSION :: 2
 MAX_ARCHIVE_BYTES :: 16 * 1024 * 1024
-MAX_JSON_DEPTH :: 4
+MAX_JSON_DEPTH :: 5
 
 @(private)
 Archive :: struct {
@@ -25,6 +26,15 @@ Archive_Match :: struct {
 	difficulty: string,
 	draw: string,
 	moves: Maybe([]string),
+	rules_version, engine_preset_version, opponent_policy_version: match_contract.Policy_Version,
+	opponent_seed: Maybe(u64),
+	orders: Maybe([]Archive_Order),
+}
+
+@(private)
+Archive_Order :: struct {
+	ply: Maybe(int),
+	candidate, chosen, response: string,
 }
 
 load_profile :: proc(path: string) -> (profile: Profile, error: Error) {
@@ -66,14 +76,14 @@ load_profile :: proc(path: string) -> (profile: Profile, error: Error) {
 	   payload.format != ARCHIVE_FORMAT || payload.version < 1 {
 		return {}, .Invalid_Data
 	}
-	if payload.version != ARCHIVE_VERSION do return {}, .Unsupported_Version
+	if payload.version > ARCHIVE_VERSION do return {}, .Unsupported_Version
 	matches, has_matches := payload.matches.?
 	if !has_matches do return {}, .Invalid_Data
 
 	profile.matches = make([dynamic]Match, len(matches))
 	for entry, index in matches {
 		match := &profile.matches[index]
-		if !decode_match(entry, match) {
+		if !decode_match(entry, payload.version, index, match) {
 			destroy_profile(&profile)
 			return {}, .Invalid_Data
 		}
@@ -88,7 +98,9 @@ load_profile :: proc(path: string) -> (profile: Profile, error: Error) {
 }
 
 @(private)
-decode_match :: proc(entry: Archive_Match, match: ^Match) -> bool {
+decode_match :: proc(entry: Archive_Match, version, index: int, match: ^Match) -> bool {
+	// A v1 match has only chess history. Its next order uses the initial policy and a stable local seed.
+	match^ = new_match(.White, .Easy, u64(index))
 	switch entry.human_side {
 	case "white": match.human_side = .White
 	case "black": match.human_side = .Black
@@ -114,6 +126,30 @@ decode_match :: proc(entry: Archive_Match, match: ^Match) -> bool {
 		move, valid := chess.parse_uci(uci)
 		if !valid do return false
 		match.moves[index] = move
+	}
+	if version == 1 do return true
+
+	seed, has_seed := entry.opponent_seed.?
+	orders, has_orders := entry.orders.?
+	if !has_seed || !has_orders || len(orders) > len(moves) + 1 do return false
+	match.rules_version = entry.rules_version
+	match.engine_preset_version = entry.engine_preset_version
+	match.opponent_policy_version = entry.opponent_policy_version
+	match.opponent_seed = seed
+	match.orders = make([dynamic]match_contract.Opponent_Order, len(orders))
+	for record, index in orders {
+		ply, has_ply := record.ply.?
+		candidate, valid_candidate := chess.parse_uci(record.candidate)
+		chosen, valid_chosen := chess.parse_uci(record.chosen)
+		if !has_ply || !valid_candidate || !valid_chosen do return false
+		order := &match.orders[index]
+		order^ = {ply = ply, candidate = candidate, chosen = chosen}
+		switch record.response {
+		case "accept": order.response = .Accept
+		case "plead": order.response = .Plead
+		case "refuse": order.response = .Refuse
+		case: return false
+		}
 	}
 	return true
 }
@@ -165,16 +201,22 @@ write_archive :: proc(path: string, profile: ^Profile, export: bool) -> Error {
 	defer virtual.arena_destroy(&arena)
 	scratch := virtual.arena_allocator(&arena)
 
-	// Bound the staging allocations before serializing. Every UCI move takes at least six JSON bytes.
+	// Bound staging allocations before serializing. Each row, move, and order uses at least these byte counts.
 	byte_budget := MAX_ARCHIVE_BYTES
 	for match in profile.matches {
-		if byte_budget < 2 || len(match.moves) > (byte_budget - 2) / 6 do return .Too_Large
-		byte_budget -= 2 + len(match.moves) * 6
+		if byte_budget < 100 || len(match.moves) > (byte_budget - 100) / 6 do return .Too_Large
+		byte_budget -= 100 + len(match.moves) * 6
+		if len(match.orders) > byte_budget / 50 do return .Too_Large
+		byte_budget -= len(match.orders) * 50
 	}
 
 	rows := make([]Archive_Match, len(profile.matches), scratch)
 	for &match, index in profile.matches {
 		row := &rows[index]
+		row.rules_version = match.rules_version
+		row.engine_preset_version = match.engine_preset_version
+		row.opponent_policy_version = match.opponent_policy_version
+		row.opponent_seed = match.opponent_seed
 		switch match.human_side {
 		case .White: row.human_side = "white"
 		case .Black: row.human_side = "black"
@@ -196,14 +238,27 @@ write_archive :: proc(path: string, profile: ^Profile, export: bool) -> Error {
 		moves := make([]string, len(match.moves), scratch)
 		uci_buffers := make([][5]byte, len(match.moves), scratch)
 		for move, index in match.moves {
-			if !chess.is_valid_square(move.from) || !chess.is_valid_square(move.to) do return .Invalid_Data
-			#partial switch move.promotion {
-			case .Empty, .Queen, .Rook, .Bishop, .Knight:
-			case: return .Invalid_Data
-			}
-			moves[index] = chess.write_uci(move, &uci_buffers[index])
+			uci, valid := encode_move(move, &uci_buffers[index])
+			if !valid do return .Invalid_Data
+			moves[index] = uci
 		}
 		row.moves = moves
+
+		orders := make([]Archive_Order, len(match.orders), scratch)
+		order_buffers := make([][2][5]byte, len(orders), scratch)
+		for order, index in match.orders {
+			candidate, valid_candidate := encode_move(order.candidate, &order_buffers[index][0])
+			chosen, valid_chosen := encode_move(order.chosen, &order_buffers[index][1])
+			if !valid_candidate || !valid_chosen do return .Invalid_Data
+			record := &orders[index]
+			record^ = {ply = order.ply, candidate = candidate, chosen = chosen}
+			switch order.response {
+			case .Accept: record.response = "accept"
+			case .Plead: record.response = "plead"
+			case .Refuse: record.response = "refuse"
+			}
+		}
+		row.orders = orders
 	}
 
 	payload := Archive{format = ARCHIVE_FORMAT, version = ARCHIVE_VERSION, matches = rows}
@@ -211,6 +266,16 @@ write_archive :: proc(path: string, profile: ^Profile, export: bool) -> Error {
 	if marshal_error != nil do return .IO
 	if len(document) > MAX_ARCHIVE_BYTES do return .Too_Large
 	return stage_archive(path, document, export, scratch)
+}
+
+@(private)
+encode_move :: proc(move: chess.Move, buffer: ^[5]byte) -> (string, bool) {
+	if !chess.is_valid_square(move.from) || !chess.is_valid_square(move.to) do return "", false
+	#partial switch move.promotion {
+	case .Empty, .Queen, .Rook, .Bishop, .Knight:
+	case: return "", false
+	}
+	return chess.write_uci(move, buffer), true
 }
 
 @(private)

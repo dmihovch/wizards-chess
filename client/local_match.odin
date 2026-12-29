@@ -1,17 +1,20 @@
 package client
 
 import "core:fmt"
-import "core:thread"
+import "core:math/rand"
 import "../shared/chess"
 import "../shared/local_data"
+import "../shared/match_contract"
 
-Engine_Job :: struct {
-	worker: ^thread.Thread,
-	position: chess.Position,
+Match_Revision :: struct {
 	generation: u64,
-	ply, depth: int,
-	move: chess.Move,
-	valid: bool,
+	ply: int,
+	draw_claimed: bool,
+}
+
+match_revision :: proc(app: ^App) -> Match_Revision {
+	match := current_match(app)
+	return {app.generation, len(app.game.moves), match != nil && match.draw != .Playing}
 }
 
 set_game :: proc(app: ^App, game: chess.Game) {
@@ -21,6 +24,7 @@ set_game :: proc(app: ^App, game: chess.Game) {
 	app.selected = chess.NO_SQUARE
 	app.promoting = false
 	app.engine_paused = false
+	app.opponent_exchange = {}
 	app.animation = {}
 	if match := current_match(app); match != nil {
 		app.next_side = match.human_side
@@ -30,7 +34,7 @@ set_game :: proc(app: ^App, game: chess.Game) {
 }
 
 start_match :: proc(app: ^App) {
-	append(&app.profile.matches, local_data.Match{human_side = app.next_side, difficulty = app.next_difficulty})
+	append(&app.profile.matches, local_data.new_match(app.next_side, app.next_difficulty, rand.uint64()))
 	if !persist(app) {
 		pop(&app.profile.matches)
 		return
@@ -39,12 +43,19 @@ start_match :: proc(app: ^App) {
 	set_status(app, "")
 }
 
-commit_move :: proc(app: ^App, side: chess.Side, move: chess.Move) {
+commit_move :: proc(app: ^App, revision: Match_Revision, actor: match_contract.Participant_Kind, move: chess.Move) -> bool {
 	match := current_match(app)
-	if match == nil || app.game.position.turn != side do return
+	if match == nil || revision != match_revision(app) || app.game.outcome != .Playing do return false
+	switch actor {
+	case .Human:
+		if app.game.position.turn != match.human_side do return false
+	case .Engine:
+		order := local_data.pending_order(match)
+		if app.game.position.turn == match.human_side || order == nil || order.chosen != move do return false
+	}
 	previous := app.game.position
 	outcome := app.game.outcome
-	if !chess.play(&app.game, move) do return
+	if !chess.play(&app.game, move) do return false
 	append(&match.moves, move)
 	if !persist(app) {
 		// Keep the displayed position consistent with the last successful save.
@@ -53,18 +64,21 @@ commit_move :: proc(app: ^App, side: chess.Side, move: chess.Move) {
 		pop(&app.game.positions)
 		app.game.position = previous
 		app.game.outcome = outcome
-		app.engine_paused = true
-		return
+		return false
 	}
 	app.animation = {receipt = app.game.moves[len(app.game.moves) - 1], duration = 0.28}
 	app.selected = chess.NO_SQUARE
 	app.promoting = false
 	set_status(app, "")
+	return true
 }
 
-claim_local_draw :: proc(app: ^App, reason: chess.Outcome) {
+claim_local_draw :: proc(app: ^App, revision: Match_Revision, reason: chess.Outcome) {
 	match := current_match(app)
-	if match == nil || app.game.position.turn != match.human_side || !chess.claim_draw(&app.game, reason) do return
+	if match == nil || revision != match_revision(app) ||
+	   app.game.position.turn != match.human_side || !chess.claim_draw(&app.game, reason) {
+		return
+	}
 	match.draw = reason
 	if !persist(app) {
 		match.draw = .Playing
@@ -73,45 +87,6 @@ claim_local_draw :: proc(app: ^App, reason: chess.Outcome) {
 	}
 	app.selected = chess.NO_SQUARE
 	set_status(app, "")
-}
-
-update_engine :: proc(app: ^App) {
-	if app.engine.worker != nil {
-		if !thread.is_done(app.engine.worker) do return
-		thread.destroy(app.engine.worker)
-		app.engine.worker = nil
-		if app.engine.generation == app.generation && app.engine.ply == len(app.game.moves) &&
-		   app.game.outcome == .Playing && app.game.position.turn != app_side(app) {
-			if !app.engine.valid || !chess.is_legal(&app.game.position, app.engine.move) {
-				app.engine_paused = true
-				set_status(app, "The engine could not choose a legal move.")
-				return
-			}
-			commit_move(app, chess.opponent(app_side(app)), app.engine.move)
-		}
-		return
-	}
-
-	match := current_match(app)
-	if match == nil || app.game.outcome != .Playing || app.engine_paused ||
-	   app.game.position.turn == match.human_side || app.animation.elapsed < app.animation.duration {
-		return
-	}
-
-	app.engine = {
-		position = app.game.position, generation = app.generation, ply = len(app.game.moves),
-		depth = int(match.difficulty) + 1,
-	}
-	app.engine.worker = thread.create_and_start_with_data(&app.engine, search_engine_move)
-	if app.engine.worker == nil {
-		app.engine_paused = true
-		set_status(app, "Could not start the engine search.")
-	}
-}
-
-search_engine_move :: proc(context_pointer: rawptr) {
-	job := cast(^Engine_Job)context_pointer
-	job.move, job.valid = chess.engine_move(&job.position, job.depth)
 }
 
 persist :: proc(app: ^App) -> bool {

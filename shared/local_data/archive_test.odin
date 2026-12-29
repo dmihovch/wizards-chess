@@ -4,6 +4,7 @@ import "core:os"
 import "core:path/filepath"
 import "core:testing"
 import "../chess"
+import "../match_contract"
 
 @(test)
 portable_archive_restores_all_matches :: proc(test: ^testing.T) {
@@ -76,7 +77,7 @@ invalid_or_newer_archives_are_rejected :: proc(test: ^testing.T) {
 		testing.expect(test, error == .Invalid_Data, sample)
 		destroy_profile(&profile)
 	}
-	testing.expect(test, os.write_entire_file(path, `{"format":"wizards-chess-profile","version":2,"matches":[]}`) == nil)
+	testing.expect(test, os.write_entire_file(path, `{"format":"wizards-chess-profile","version":3,"matches":[]}`) == nil)
 	newer, version_error := load_profile(path)
 	defer destroy_profile(&newer)
 	testing.expect_value(test, version_error, Error.Unsupported_Version)
@@ -112,10 +113,48 @@ export_refuses_to_overwrite_an_existing_archive :: proc(test: ^testing.T) {
 	testing.expect_value(test, len(original.matches[0].moves), 1)
 }
 
+@(test)
+legacy_profile_loads_and_round_trips_with_versioned_orders :: proc(test: ^testing.T) {
+	directory, directory_error := os.make_directory_temp("", "wizards-legacy-archive-*", context.temp_allocator)
+	if !testing.expect(test, directory_error == nil) do return
+	defer os.remove_all(directory)
+	path, _ := filepath.join({directory, "profile.json"}, context.temp_allocator)
+	legacy := `{"format":"wizards-chess-profile","version":1,"matches":[{"human_side":"white","difficulty":"medium","draw":"none","moves":["e2e4"]}]}`
+	if !testing.expect(test, os.write_entire_file(path, legacy) == nil) do return
+	profile, error := load_profile(path)
+	defer destroy_profile(&profile)
+	if !testing.expect_value(test, error, Error.None) do return
+	match := &profile.matches[0]
+	testing.expect_value(test, len(match.moves), 1)
+	testing.expect_value(test, len(match.orders), 0)
+	testing.expect_value(test, match.engine_preset_version, ENGINE_PRESET_VERSION)
+	match.opponent_seed = max(u64)
+	candidate, _ := chess.parse_uci("e7e5")
+	replacement, _ := chess.parse_uci("c7c5")
+	order := match_contract.Opponent_Order{1, candidate, replacement, .Refuse}
+	append(&match.orders, order)
+	if !testing.expect_value(test, save_profile(path, &profile), Error.None) do return
+	reopened, reopen_error := load_profile(path)
+	defer destroy_profile(&reopened)
+	if !testing.expect_value(test, reopen_error, Error.None) do return
+	restored := &reopened.matches[0]
+	testing.expect_value(test, restored.opponent_seed, max(u64))
+	pending := pending_order(restored)
+	if testing.expect(test, pending != nil) do testing.expect_value(test, pending^, order)
+
+	// A legal but different committed move still contradicts the recorded order.
+	append(&match.moves, candidate)
+	testing.expect_value(test, save_profile(path, &profile), Error.None)
+	rejected, reject_error := load_profile(path)
+	defer destroy_profile(&rejected)
+	testing.expect_value(test, reject_error, Error.Invalid_Data)
+}
+
 @(private)
 test_match :: proc(side: chess.Side, difficulty: Difficulty, history: []string,
                    draw: chess.Outcome = .Playing) -> Match {
-	match := Match{human_side = side, difficulty = difficulty, draw = draw}
+	match := new_match(side, difficulty, 0)
+	match.draw = draw
 	for code in history {
 		move, valid := chess.parse_uci(code)
 		assert(valid)

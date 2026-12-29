@@ -1,6 +1,6 @@
 # Wizards Chess
 
-Wizards Chess is a native single-player chess game in Odin and Raylib. The app currently plays legal matches against a built-in engine at three difficulty levels. The [development plan](development/README.md) covers living pieces, voice, personal rating, and the persistent roster.
+Wizards Chess is a native single-player chess game in Odin and Raylib. Play against the built-in engine at three difficulty levels and read the opposing army's orders and reactions. The [development plan](development/README.md) covers living pieces, voice, personal rating, and the persistent roster.
 
 ## Run on Linux
 
@@ -14,6 +14,8 @@ To build the executable, run `odin build .`. Odin names the executable after the
 
 Choose a difficulty and color, then select **New game**. The app saves each committed move locally and opens the most recent game on restart. A solid green marker indicates a legal destination. An orange dashed marker indicates a move blocked by king safety. Right drag to orbit, scroll to zoom, and press **R** to reset.
 
+The opposing commander can insist or choose a different legal move after a refusal. **Skip dialogue** advances to the recorded move. Use **Captions on** to turn the captions off.
+
 ## Run on Windows
 
 Install Odin with its Raylib bindings and the Windows SDK. Launch the app from the repository root in PowerShell.
@@ -26,7 +28,7 @@ Use `odin build .` to produce the `.exe` in the repository root.
 
 ## Transfer your saves
 
-Open **Save data**, enter a path for the archive, and choose **Export**. Copy the JSON file to the other machine. Open **Save data** there, enter the file's path, and choose **Import**. Confirm **Replace local data**. The app backs up an existing local profile before replacing it. Export includes the current game, earlier games, their move histories, and the saved color, difficulty and draw state. [Local saves and archives](docs/data-migration.md)
+Open **Save data**, enter a path for the archive, and choose **Export**. Copy the JSON file to the other machine. Open **Save data** there, enter the file's path, and choose **Import**. Confirm **Replace local data**. The app backs up an existing local profile before replacing it. An export includes the current game, earlier games, and their move and opponent order histories. [Local saves and archives](docs/data-migration.md)
 
 ## Checks
 

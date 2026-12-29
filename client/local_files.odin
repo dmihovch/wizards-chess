@@ -7,14 +7,14 @@ import "vendor:raylib"
 import "../shared/chess"
 import "../shared/local_data"
 
-open_local_profile :: proc() -> (string, ^os.File) {
-	base, base_error := os.user_data_dir(context.temp_allocator)
-	if base_error != nil {
-		fmt.eprintln("Could not find the local application data folder.")
+open_local_profile :: proc(base: string) -> (string, ^os.File) {
+	directory, directory_error := os.join_path({base, "Wizards Chess"}, context.temp_allocator)
+	if directory_error != nil {
+		fmt.eprintln("Could not resolve the local save folder.")
 		return "", nil
 	}
-	directory, directory_error := os.join_path({base, "Wizards Chess"}, context.temp_allocator)
-	if directory_error != nil || os.make_directory_all(directory, {.Read_User, .Write_User, .Execute_User}) != nil {
+	create_error := os.make_directory_all(directory, {.Read_User, .Write_User, .Execute_User})
+	if create_error != nil && !(create_error == .Exist && os.is_directory(directory)) {
 		fmt.eprintln("Could not create the local save folder.", directory)
 		return "", nil
 	}

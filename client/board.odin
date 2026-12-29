@@ -127,6 +127,8 @@ draw_board :: proc(game: ^chess.Game, models: ^Models, selected: chess.Square, c
 	raylib.BeginMode3D(camera)
 	raylib.DrawCube({0, -0.17, 0}, 8.12, 0.3, 8.12, raylib.DARKGRAY)
 	animating := animation.elapsed < animation.duration
+	rook, castled := animation.receipt.rook_move.?
+	rook_destination := rook.to if animating && castled else chess.NO_SQUARE
 	for piece, index in game.position.board {
 		square := chess.Square(index)
 		center := square_center(square)
@@ -134,7 +136,7 @@ draw_board :: proc(game: ^chess.Game, models: ^Models, selected: chess.Square, c
 		color := raylib.BEIGE if light else raylib.BROWN
 		if square == selected do color = raylib.SKYBLUE
 		raylib.DrawCube(center - raylib.Vector3{0, 0.026, 0}, 1, 0.05, 1, color)
-		if piece.kind != .Empty && !(animating && square == animation.receipt.move.to) {
+		if piece.kind != .Empty && square != rook_destination && !(animating && square == animation.receipt.move.to) {
 			draw_piece(models, piece, center, 1)
 		}
 	}
@@ -147,13 +149,17 @@ draw_board :: proc(game: ^chess.Game, models: ^Models, selected: chess.Square, c
 		if receipt.captured.kind != .Empty && progress < 0.75 {
 			draw_piece(models, receipt.captured, square_center(receipt.captured_at), 1)
 		}
+		if castled {
+			rook_from, rook_to := square_center(rook.from), square_center(rook.to)
+			draw_piece(models, game.position.board[rook.to], rook_from + (rook_to - rook_from) * progress, 1)
+		}
 		draw_piece(models, receipt.piece, location, 1)
 	}
 	raylib.EndMode3D()
 
 	for piece, index in game.position.board {
 		if piece.kind == .Empty || models[piece.side][piece.kind].loaded do continue
-		if animating && chess.Square(index) == animation.receipt.move.to do continue
+		if chess.Square(index) == rook_destination || (animating && chess.Square(index) == animation.receipt.move.to) do continue
 		glyphs := [7]cstring{"", "P", "N", "B", "R", "Q", "K"}
 		glyph := glyphs[piece.kind]
 		label := square_center(chess.Square(index)) + raylib.Vector3{0, 0.50 + 0.08 * f32(piece.kind), 0}

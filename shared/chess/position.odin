@@ -206,6 +206,14 @@ remove_rook_right :: proc(position: ^Position, square: Square, side: Side) {
 }
 
 @(private)
+castling_rook_move :: proc(piece: Piece, move: Move) -> Maybe(Move) {
+	if piece.kind != .King || abs(file_of(move.from) - file_of(move.to)) != 2 do return nil
+	kingside := file_of(move.to) == 6
+	rank := rank_of(move.from)
+	return Move{square_at(7 if kingside else 0, rank), square_at(5 if kingside else 3, rank), .Empty}
+}
+
+@(private)
 apply_unchecked :: proc(position: ^Position, move: Move) {
 	piece := position.board[move.from]
 	captured_at := capture_square(position, move)
@@ -214,13 +222,9 @@ apply_unchecked :: proc(position: ^Position, move: Move) {
 	if piece.kind == .Rook do remove_rook_right(position, move.from, piece.side)
 	if piece.kind == .King {
 		position.castling -= {castle_right(piece.side, false), castle_right(piece.side, true)}
-		if abs(file_of(move.from) - file_of(move.to)) == 2 {
-			kingside := file_of(move.to) == 6
-			rank := rank_of(move.from)
-			rook_from := square_at(7 if kingside else 0, rank)
-			rook_to := square_at(5 if kingside else 3, rank)
-			position.board[rook_to] = position.board[rook_from]
-			position.board[rook_from] = {}
+		if rook, castled := castling_rook_move(piece, move).?; castled {
+			position.board[rook.to] = position.board[rook.from]
+			position.board[rook.from] = {}
 		}
 	}
 	position.en_passant = NO_SQUARE
@@ -253,12 +257,11 @@ is_legal :: proc(position: ^Position, move: Move) -> bool {
 	return !is_in_check(&next, side)
 }
 
-@(private)
 Move_Cursor :: struct {
 	pair, promotion: int,
 }
 
-@(private)
+// Start with a zero cursor and keep the position fixed until the cursor is exhausted.
 next_legal_move :: proc(position: ^Position, cursor: ^Move_Cursor) -> (Move, bool) {
 	promotions := PROMOTIONS
 	for cursor.pair < 64 * 64 {

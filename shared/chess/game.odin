@@ -9,6 +9,7 @@ Receipt :: struct {
 	move: Move,
 	piece, captured: Piece,
 	captured_at: Square,
+	rook_move: Maybe(Move),
 }
 
 Game :: struct {
@@ -33,7 +34,8 @@ destroy_game :: proc(game: ^Game) {
 play :: proc(game: ^Game, move: Move) -> bool {
 	if game.outcome != .Playing || !is_legal(&game.position, move) do return false
 	captured_at := capture_square(&game.position, move)
-	receipt := Receipt{move, game.position.board[move.from], game.position.board[captured_at], captured_at}
+	piece := game.position.board[move.from]
+	receipt := Receipt{move, piece, game.position.board[captured_at], captured_at, castling_rook_move(piece, move)}
 	apply_unchecked(&game.position, move)
 	append(&game.moves, receipt)
 	append(&game.positions, repetition_position(&game.position))

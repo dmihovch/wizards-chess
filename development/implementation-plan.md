@@ -36,6 +36,8 @@ The desktop build has authored captions and **Skip dialogue**. Offline checks co
 
 **Exit criteria.** The player can close the app mid-game, reopen the same game, complete it, and inspect the result, rating and roster. Resume during an opponent refusal sequence preserves the recorded decision and correct board revision.
 
+Archive version 3 stores rated match setup, results, and tactical evidence. My Pieces projects lifetime statistics and opens the replay at the related move. Match review shows the outcome, memory choice, and rating receipt. Offline fixtures cover both memory choices, a failed terminal save, a pending assessment reopened and retried, and a version 2 refusal reopened through a version 3 archive. The Linux window checks cover save resume and rendering both new views. The Windows amd64 target check passed. The provisional rating anchors use a 48-game self-play sample for relative spacing.
+
 ## Gate 3. Living roster playtest
 
 | Slice | Playtest evidence |
@@ -47,6 +49,8 @@ The desktop build has authored captions and **Skip dialogue**. Offline checks co
 | Camera and assets | Verify orbit, zoom, inspection, optional capture close-ups, flat controls, reduced motion, and correct special-move presentation on both launch platforms. |
 
 **Exit criteria.** The owner approves a playtest profile for human trust, opponent reaction frequency, the starter difficulty set, and voice delivery. Repeat the same recorded events with captions, mute, recordings, local voices, and a provider outage.
+
+The desktop playtest includes revocable human orders and bargains, separate social evidence in Match review, British offline synthesis, bundled recorded cues, speech and capture-sound controls, and spoken order drafts with explicit board confirmation. Local microphone capture uses the optional Linux recognizer. Local, Cloud, and Hybrid expose stage routing and authored caption fallback. The [playtest guide](gate-3-playtest.docx) covers the owner review. Live hosted providers, microphone device testing, the target hardware comparison, and a native Windows run remain open.
 
 ## Gate 4. Desktop release
 

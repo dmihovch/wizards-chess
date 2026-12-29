@@ -50,21 +50,28 @@ is_valid_opponent_order :: proc(position: ^chess.Position, order: Opponent_Order
 
 // The original square is a stable piece identity within a game started from the standard position.
 piece_origins :: proc(moves: []chess.Receipt) -> [64]chess.Square {
+	origins := starting_piece_origins()
+	for receipt in moves do update_piece_origins(&origins, receipt)
+	return origins
+}
+
+starting_piece_origins :: proc() -> [64]chess.Square {
 	start := chess.starting_position()
 	origins: [64]chess.Square
 	for piece, index in start.board {
 		origins[index] = chess.Square(index) if piece.kind != .Empty else chess.NO_SQUARE
 	}
-	for receipt in moves {
-		move := receipt.move
-		mover := origins[move.from]
-		origins[receipt.captured_at] = chess.NO_SQUARE
-		origins[move.from] = chess.NO_SQUARE
-		origins[move.to] = mover
-		if rook, castled := receipt.rook_move.?; castled {
-			origins[rook.to] = origins[rook.from]
-			origins[rook.from] = chess.NO_SQUARE
-		}
-	}
 	return origins
+}
+
+update_piece_origins :: proc(origins: ^[64]chess.Square, receipt: chess.Receipt) {
+	move := receipt.move
+	mover := origins[move.from]
+	origins[receipt.captured_at] = chess.NO_SQUARE
+	origins[move.from] = chess.NO_SQUARE
+	origins[move.to] = mover
+	if rook, castled := receipt.rook_move.?; castled {
+		origins[rook.to] = origins[rook.from]
+		origins[rook.from] = chess.NO_SQUARE
+	}
 }

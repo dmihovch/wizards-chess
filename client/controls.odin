@@ -6,11 +6,13 @@ import "vendor:raylib"
 
 button :: proc(bounds: raylib.Rectangle, label: cstring) -> bool {
 	hovered := raylib.CheckCollisionPointRec(raylib.GetMousePosition(), bounds)
-	background := raylib.SKYBLUE if hovered else raylib.LIGHTGRAY
+	background := raylib.SKYBLUE if hovered else UI_CONTROL_BACKGROUND
 	raylib.DrawRectangleRec(bounds, background)
 	raylib.DrawRectangleLinesEx(bounds, 1, raylib.DARKGRAY)
-	width := raylib.MeasureText(label, 16)
-	raylib.DrawText(label, c.int(bounds.x + (bounds.width - f32(width)) / 2), c.int(bounds.y + (bounds.height - 16) / 2), 16, raylib.BLACK)
+	size := fit_ui_text(label, UI_TEXT_SIZE, c.int(bounds.width) - 12)
+	width := measure_ui_text(label, size)
+	draw_ui_text(label, c.int(bounds.x + (bounds.width - f32(width)) / 2),
+		c.int(bounds.y + (bounds.height - f32(size)) / 2), size, raylib.BLACK)
 	return hovered && raylib.IsMouseButtonReleased(.LEFT)
 }
 
@@ -35,28 +37,29 @@ text_field :: proc(bounds: raylib.Rectangle, buffer: []byte, active, selected: ^
 			if selected^ do length = 0
 			selected^ = false
 			for character in string(raylib.GetClipboardText()) {
-				append_path_character(buffer, &length, character)
+				append_text_character(buffer, &length, character)
 			}
 		}
 		for key := raylib.GetCharPressed(); key > 0; key = raylib.GetCharPressed() {
 			if modifier do continue
 			if selected^ do length = 0
 			selected^ = false
-			append_path_character(buffer, &length, rune(key))
+			append_text_character(buffer, &length, rune(key))
 		}
 		buffer[length] = 0
 	}
 	border := raylib.BLUE if active^ else raylib.GRAY
-	raylib.DrawRectangleRec(bounds, raylib.SKYBLUE if active^ && selected^ else raylib.WHITE)
+	raylib.DrawRectangleRec(bounds, raylib.SKYBLUE if active^ && selected^ else UI_FIELD_BACKGROUND)
 	raylib.DrawRectangleLinesEx(bounds, 1, border)
-	width := raylib.MeasureText(value, 16)
+	width := measure_ui_text(value, UI_TEXT_SIZE)
 	offset := max(0, width - c.int(bounds.width - 14)) if active^ else 0
 	raylib.BeginScissorMode(c.int(bounds.x + 7), c.int(bounds.y), c.int(bounds.width - 14), c.int(bounds.height))
-	raylib.DrawText(value, c.int(bounds.x + 7) - offset, c.int(bounds.y + (bounds.height - 16) / 2), 16, raylib.BLACK)
+	draw_ui_text(value, c.int(bounds.x + 7) - offset, c.int(bounds.y + (bounds.height - UI_TEXT_SIZE) / 2),
+		UI_TEXT_SIZE, raylib.BLACK)
 	raylib.EndScissorMode()
 }
 
-append_path_character :: proc(buffer: []byte, length: ^int, character: rune) {
+append_text_character :: proc(buffer: []byte, length: ^int, character: rune) {
 	if character < 32 || character == 127 do return
 	encoded, width := utf8.encode_rune(character)
 	if length^ + width >= len(buffer) do return

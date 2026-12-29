@@ -57,3 +57,9 @@ All values should be available to developer playtests behind a versioned configu
 | Disclosure | Show or hide friendships, values, changes, specific causes, and read-only personality indicators |
 
 Run the same scripted situation with all social weights disabled, with a single close friend, and with several overlapping friends. Compare the expected chess result, trust ledgers, relationship changes, and captions. Measure how easily a player can recover damaged relationships and whether repeated bargain farming creates implausible allegiances. Provide at least one approved playtest profile where a bishop and knight grow apart and two pieces from different starting groups become close friends.
+
+## Desktop playtest policy
+
+Version 1 seeds directed affinity at 66 within a starting group and 48 across groups, with up to three points of variation by slot. A score of 65 or more qualifies as friendship in that direction. The app freezes the starting scores for each new match. The current Play conversation can also change working mood.
+
+A legal move can draw an objection when the moving piece can be captured immediately. The offer can name a substitute with a legal risky move that leaves the speaker safe. The confirmed bargain gives the spared piece two commander-trust points and costs the substitute two. A capture on the opponent's immediate reply supplies a separate two-point cost for the substitute and follow-up reactions from its friends. An override costs three points. A bounded forced-mate proof can restore one point. Review shows piece-to-player trust and piece-to-piece allegiance as distinct evidence.

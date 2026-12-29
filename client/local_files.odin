@@ -38,9 +38,9 @@ open_local_profile :: proc(base: string) -> (string, ^os.File) {
 draw_archive_panel :: proc(app: ^App, width: f32) {
 	path := string(cstring(&app.archive_path[0]))
 	if app.confirm_import {
-		raylib.DrawText("Replace local data with this archive? Your current save will be backed up.", 18, 49, 16, raylib.DARKGRAY)
+		draw_ui_text("Replace local data with this archive? Your current save will be backed up.", 18, 49, UI_TEXT_SIZE, raylib.DARKGRAY)
 		raylib.BeginScissorMode(18, 72, raylib.GetScreenWidth() - 325, 34)
-		raylib.DrawText(raylib.TextFormat("%s", path), 18, 83, 17, raylib.BLACK)
+		draw_ui_text(raylib.TextFormat("%s", path), 18, 83, UI_TEXT_SIZE, raylib.BLACK)
 		raylib.EndScissorMode()
 		if button({width - 308, 75, 190, 30}, "Replace local data") {
 			app.confirm_import = false
@@ -52,7 +52,7 @@ draw_archive_panel :: proc(app: ^App, width: f32) {
 		}
 		return
 	}
-	raylib.DrawText("Archive path", 18, 49, 16, raylib.DARKGRAY)
+	draw_ui_text("Archive path", 18, 49, UI_TEXT_SIZE, raylib.DARKGRAY)
 	text_field({18, 74, width - 238, 30}, app.archive_path[:], &app.edit_archive, &app.archive_selected)
 	path = string(cstring(&app.archive_path[0]))
 	if button({width - 209, 74, 92, 30}, "Export") {
@@ -109,6 +109,9 @@ import_local_data :: proc(app: ^App, path: string) {
 	}
 	local_data.destroy_profile(&app.profile)
 	app.profile, incoming = incoming, {}
+	app.profile_generation += 1
+	app.next_assessment_match = 0
+	app.assessment_paused = false
 	set_game(app, game)
 	game = {}
 	set_status(app, fmt.tprintf("Imported %d local games.", len(app.profile.matches)))

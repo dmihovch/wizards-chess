@@ -2,6 +2,12 @@
 
 The [AI and voice specification](../development/ai-and-voice.md) defines streaming dialogue, British voice direction, inference profiles, provider candidates, open mic, and authorized audio audiences. This page defines how to prepare and version owner-recorded lines.
 
+## Desktop playtest
+
+The **Voice** screen routes approved dialogue to optional local eSpeak NG synthesis in British English, matching PCM WAV cues, or captions. The bundled [playtest cues](../assets/voice/README.md) cover selected authored lines. Speech mute and capture sounds have independent controls. Cloud routes show an availability message and the app falls back to captions.
+
+Microphone capture uses optional SDL2, PocketSphinx, and SphinxBase libraries with the English acoustic model. On Linux the default model location is `/usr/share/pocketsphinx/model/en-us`. On Windows set `WIZARDS_SPEECH_MODEL` and install the compatible legacy DLLs. A model directory contains `en-us` and `cmudict-en-us.dict`. Capture starts only after **Start mic** and lasts up to five seconds. Use **Test transcript** for the same command parser without a microphone. A recognised order goes through **Review order** and board confirmation.
+
 ## Voice profiles
 
 A piece selects a voice profile by internal ID. The profile specifies a locale, recording pack version, optional synthesis adapter, delivery tags, and playback policy. Local, Cloud, and Hybrid describe where the stages execute. A profile's playback policy decides how a line becomes audible.

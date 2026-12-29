@@ -9,15 +9,18 @@ import "../chess"
 import "../match_contract"
 
 ARCHIVE_FORMAT :: "wizards-chess-profile"
-ARCHIVE_VERSION :: 2
+ARCHIVE_VERSION :: 4
 MAX_ARCHIVE_BYTES :: 16 * 1024 * 1024
-MAX_JSON_DEPTH :: 5
+MAX_JSON_DEPTH :: 7
 
 @(private)
 Archive :: struct {
 	format: string,
 	version: int,
 	matches: Maybe([]Archive_Match),
+	profile_id: u64,
+	piece_names: Maybe([]string),
+	piece_voices: Maybe([]string),
 }
 
 @(private)
@@ -29,6 +32,10 @@ Archive_Match :: struct {
 	rules_version, engine_preset_version, opponent_policy_version: match_contract.Policy_Version,
 	opponent_seed: Maybe(u64),
 	orders: Maybe([]Archive_Order),
+	progression: Maybe(Progression_Setup),
+	settlement: Maybe(Settlement),
+	social_start: Maybe(Social_Baseline),
+	social_decisions: Maybe([]Social_Decision),
 }
 
 @(private)
@@ -79,6 +86,34 @@ load_profile :: proc(path: string) -> (profile: Profile, error: Error) {
 	if payload.version > ARCHIVE_VERSION do return {}, .Unsupported_Version
 	matches, has_matches := payload.matches.?
 	if !has_matches do return {}, .Invalid_Data
+	if payload.version >= 3 {
+		names, has_names := payload.piece_names.?
+		if !has_names || len(names) != ROSTER_SIZE do return {}, .Invalid_Data
+		profile.id = payload.profile_id
+		for name, index in names {
+			if !valid_piece_name(name) {
+				destroy_profile(&profile)
+				return {}, .Invalid_Data
+			}
+			profile.piece_names[index] = strings.clone(name)
+		}
+	}
+	if voices, supplied := payload.piece_voices.?; payload.version >= 4 && supplied {
+		if len(voices) != ROSTER_SIZE {
+			destroy_profile(&profile)
+			return {}, .Invalid_Data
+		}
+		for voice, index in voices {
+			switch voice {
+			case "auto": profile.piece_voices[index] = .Auto
+			case "low": profile.piece_voices[index] = .Low
+			case "high": profile.piece_voices[index] = .High
+			case:
+				destroy_profile(&profile)
+				return {}, .Invalid_Data
+			}
+		}
+	}
 
 	profile.matches = make([dynamic]Match, len(matches))
 	for entry, index in matches {
@@ -88,12 +123,17 @@ load_profile :: proc(path: string) -> (profile: Profile, error: Error) {
 			return {}, .Invalid_Data
 		}
 		game, valid := restore_match(match)
+		if valid {
+			valid = validate_settlement(profile.id, profile_rating(&profile), match, &game)
+			if valid do project_settlement(&profile, index, &game)
+			chess.destroy_game(&game)
+		}
 		if !valid {
 			destroy_profile(&profile)
 			return {}, .Invalid_Data
 		}
-		chess.destroy_game(&game)
 	}
+	refresh_roster_tactics(&profile)
 	return
 }
 
@@ -151,6 +191,16 @@ decode_match :: proc(entry: Archive_Match, version, index: int, match: ^Match) -
 		case: return false
 		}
 	}
+	if version >= 3 {
+		match.progression = entry.progression
+		match.settlement = entry.settlement
+	}
+	if version >= 4 {
+		decisions, has_decisions := entry.social_decisions.?
+		if !has_decisions || len(decisions) > len(moves) do return false
+		match.social_start = entry.social_start
+		append(&match.social_decisions, ..decisions)
+	}
 	return true
 }
 
@@ -184,10 +234,14 @@ save_profile :: proc(path: string, profile: ^Profile) -> Error {
 }
 
 export_profile :: proc(path: string, profile: ^Profile) -> Error {
+	rating: i32 = match_contract.INITIAL_RATING
 	for &match in profile.matches {
 		game, restored := restore_match(&match)
 		if !restored do return .Invalid_Data
+		valid := validate_settlement(profile.id, rating, &match, &game)
 		chess.destroy_game(&game)
+		if !valid do return .Invalid_Data
+		if result, settled := match.settlement.?; settled do rating = result.rating.after
 	}
 	return write_archive(path, profile, true)
 }
@@ -200,6 +254,17 @@ write_archive :: proc(path: string, profile: ^Profile, export: bool) -> Error {
 	if virtual.arena_init_growing(&arena) != nil do return .IO
 	defer virtual.arena_destroy(&arena)
 	scratch := virtual.arena_allocator(&arena)
+	for name in profile.piece_names {
+		if !valid_piece_name(name) do return .Invalid_Data
+	}
+	voice_ids: [ROSTER_SIZE]string
+	for voice, index in profile.piece_voices {
+		switch voice {
+		case .Auto: voice_ids[index] = "auto"
+		case .Low: voice_ids[index] = "low"
+		case .High: voice_ids[index] = "high"
+		}
+	}
 
 	// Bound staging allocations before serializing. Each row, move, and order uses at least these byte counts.
 	byte_budget := MAX_ARCHIVE_BYTES
@@ -208,6 +273,8 @@ write_archive :: proc(path: string, profile: ^Profile, export: bool) -> Error {
 		byte_budget -= 100 + len(match.moves) * 6
 		if len(match.orders) > byte_budget / 50 do return .Too_Large
 		byte_budget -= len(match.orders) * 50
+		if len(match.social_decisions) > byte_budget / 50 do return .Too_Large
+		byte_budget -= len(match.social_decisions) * 50
 	}
 
 	rows := make([]Archive_Match, len(profile.matches), scratch)
@@ -217,6 +284,10 @@ write_archive :: proc(path: string, profile: ^Profile, export: bool) -> Error {
 		row.engine_preset_version = match.engine_preset_version
 		row.opponent_policy_version = match.opponent_policy_version
 		row.opponent_seed = match.opponent_seed
+		row.progression = match.progression
+		row.settlement = match.settlement
+		row.social_start = match.social_start
+		row.social_decisions = match.social_decisions[:]
 		switch match.human_side {
 		case .White: row.human_side = "white"
 		case .Black: row.human_side = "black"
@@ -261,7 +332,8 @@ write_archive :: proc(path: string, profile: ^Profile, export: bool) -> Error {
 		row.orders = orders
 	}
 
-	payload := Archive{format = ARCHIVE_FORMAT, version = ARCHIVE_VERSION, matches = rows}
+	payload := Archive{format = ARCHIVE_FORMAT, version = ARCHIVE_VERSION, matches = rows,
+		profile_id = profile.id, piece_names = profile.piece_names[:], piece_voices = voice_ids[:]}
 	document, marshal_error := json.marshal(payload, allocator = scratch)
 	if marshal_error != nil do return .IO
 	if len(document) > MAX_ARCHIVE_BYTES do return .Too_Large

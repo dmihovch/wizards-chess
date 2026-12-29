@@ -1,6 +1,7 @@
 package client
 
 import "core:math"
+import "core:math/linalg"
 import "core:c"
 import "vendor:raylib"
 import "vendor:raylib/rlgl"
@@ -25,20 +26,37 @@ Animation :: struct {
 	duration: f32,
 }
 
+Board_Preview :: enum { None, Legal, King_Blocked }
+
 default_camera :: proc(side: chess.Side) -> Camera_Control {
 	return {0 if side == .White else math.PI, 0.83, 11}
 }
 
-board_camera :: proc(control: Camera_Control) -> raylib.Camera3D {
+board_camera :: proc(control: Camera_Control, target: raylib.Vector3 = {}) -> raylib.Camera3D {
 	radius: f32 = 15
 	horizontal := radius * math.cos(control.pitch)
 	return {
-		position = {horizontal * math.sin(control.yaw), radius * math.sin(control.pitch), horizontal * math.cos(control.yaw)},
-		target = {0, 0, 0},
+		position = target + raylib.Vector3{horizontal * math.sin(control.yaw), radius * math.sin(control.pitch), horizontal * math.cos(control.yaw)},
+		target = target,
 		up = {0, 1, 0},
 		fovy = control.zoom,
 		projection = .ORTHOGRAPHIC,
 	}
+}
+
+frame_board_camera :: proc(camera: raylib.Camera3D, height, panel_height: f32) -> raylib.Camera3D {
+	// Preserve scale within the playable region while keeping the Raylib screen and picking coordinates aligned.
+	if height <= 0 do return camera
+	framed := camera
+	playable_height := max(1, height - panel_height)
+	framed.fovy *= height / playable_height
+	forward := linalg.normalize(camera.target - camera.position)
+	right := linalg.normalize(linalg.cross(forward, camera.up))
+	screen_up := linalg.cross(right, forward)
+	offset := screen_up * (panel_height * 0.5 * framed.fovy / height)
+	framed.position += offset
+	framed.target += offset
+	return framed
 }
 
 update_camera :: proc(control: ^Camera_Control, side: chess.Side) {
@@ -92,10 +110,18 @@ load_models :: proc() -> Models {
 			target_height := 0.48 + 0.08 * f32(kind)
 			scale := min(target_height / height, 0.72 / width)
 			tint := raylib.WHITE
-			material := model.materials[model.meshMaterial[0]]
-			albedo := material.maps[raylib.MaterialMapIndex.ALBEDO].texture.id
-			if side == .Black && (albedo == 0 || albedo == rlgl.GetTextureIdDefault()) {
+			if side == .Black {
 				tint = raylib.DARKGRAY
+				if model.meshMaterial != nil {
+					material_index := model.meshMaterial[0]
+					if 0 <= material_index && material_index < model.materialCount {
+						material := &model.materials[material_index]
+						if material.maps != nil {
+							albedo := material.maps[raylib.MaterialMapIndex.ALBEDO].texture.id
+							if albedo != 0 && albedo != rlgl.GetTextureIdDefault() do tint = raylib.WHITE
+						}
+					}
+				}
 			}
 			models[side][kind] = {model, tint, scale, -bounds.min.y * scale, true}
 		}
@@ -123,10 +149,11 @@ draw_piece :: proc(models: ^Models, piece: chess.Piece, position: raylib.Vector3
 	raylib.DrawCylinder(position, 0.20, 0.32, height, 12, raylib.Fade(color, opacity))
 }
 
-draw_board :: proc(game: ^chess.Game, models: ^Models, selected: chess.Square, camera: raylib.Camera3D, animation: Animation) {
+draw_board :: proc(game: ^chess.Game, models: ^Models, selected: chess.Square, camera: raylib.Camera3D, animation: Animation,
+                   focus: chess.Square = chess.NO_SQUARE, inspected: chess.Square = chess.NO_SQUARE, side: chess.Side = .White) {
 	raylib.BeginMode3D(camera)
 	raylib.DrawCube({0, -0.17, 0}, 8.12, 0.3, 8.12, raylib.DARKGRAY)
-	animating := animation.elapsed < animation.duration
+	animating := animation_is_active(animation)
 	rook, castled := animation.receipt.rook_move.?
 	rook_destination := rook.to if animating && castled else chess.NO_SQUARE
 	for piece, index in game.position.board {
@@ -135,6 +162,7 @@ draw_board :: proc(game: ^chess.Game, models: ^Models, selected: chess.Square, c
 		light := (chess.file_of(square) + chess.rank_of(square)) % 2 == 1
 		color := raylib.BEIGE if light else raylib.BROWN
 		if square == selected do color = raylib.SKYBLUE
+		if square == inspected && square != selected do color = raylib.GOLD
 		raylib.DrawCube(center - raylib.Vector3{0, 0.026, 0}, 1, 0.05, 1, color)
 		if piece.kind != .Empty && square != rook_destination && !(animating && square == animation.receipt.move.to) {
 			draw_piece(models, piece, center, 1)
@@ -142,45 +170,102 @@ draw_board :: proc(game: ^chess.Game, models: ^Models, selected: chess.Square, c
 	}
 	if animating {
 		receipt := animation.receipt
-		progress := clamp(animation.elapsed / animation.duration, 0, 1)
+		progress := animation_progress(animation)
 		from, to := square_center(receipt.move.from), square_center(receipt.move.to)
 		location := from + (to - from) * progress
 		location.y += 0.17 * math.sin(progress * math.PI)
-		if receipt.captured.kind != .Empty && progress < 0.75 {
-			draw_piece(models, receipt.captured, square_center(receipt.captured_at), 1)
+		if receipt.captured.kind != .Empty && progress < CAPTURE_REMOVAL_PROGRESS {
+			victim := square_center(receipt.captured_at)
+			draw_piece(models, receipt.captured, victim, 1)
 		}
 		if castled {
 			rook_from, rook_to := square_center(rook.from), square_center(rook.to)
 			draw_piece(models, game.position.board[rook.to], rook_from + (rook_to - rook_from) * progress, 1)
 		}
-		draw_piece(models, receipt.piece, location, 1)
+		draw_piece(models, animated_mover(receipt, progress), location, 1)
 	}
 	raylib.EndMode3D()
 
+	near_rank := chess.home_rank(side)
+	near_file := 0 if side == .White else 7
+	glyphs := PIECE_GLYPHS
+	files := BOARD_FILES
+	ranks := BOARD_RANKS
+	for index in 0..<8 {
+		file_label := square_center(chess.square_at(index, near_rank))
+		file_label.z += 1.15 if side == .White else -1.15
+		rank_label := square_center(chess.square_at(near_file, index))
+		rank_label.x += -0.86 if side == .White else 0.86
+		draw_centered_glyph(files[index], raylib.GetWorldToScreen(file_label, camera), 16, raylib.DARKGRAY)
+		draw_centered_glyph(ranks[index], raylib.GetWorldToScreen(rank_label, camera), 16, raylib.DARKGRAY)
+	}
 	for piece, index in game.position.board {
 		if piece.kind == .Empty || models[piece.side][piece.kind].loaded do continue
 		if chess.Square(index) == rook_destination || (animating && chess.Square(index) == animation.receipt.move.to) do continue
-		glyphs := [7]cstring{"", "P", "N", "B", "R", "Q", "K"}
-		glyph := glyphs[piece.kind]
 		label := square_center(chess.Square(index)) + raylib.Vector3{0, 0.50 + 0.08 * f32(piece.kind), 0}
 		screen := raylib.GetWorldToScreen(label, camera)
-		raylib.DrawText(glyph, c.int(screen.x - 5), c.int(screen.y - 10), 18, raylib.BLACK)
+		draw_centered_glyph(glyphs[piece.kind], screen, 18, raylib.BLACK)
+	}
+	if focus != chess.NO_SQUARE {
+		screen := raylib.GetWorldToScreen(square_center(focus) + raylib.Vector3{0, 0.045, 0}, camera)
+		raylib.DrawCircleLinesV(screen, 14, raylib.BLACK)
+		raylib.DrawCircleLinesV(screen, 13, raylib.YELLOW)
 	}
 	if selected == chess.NO_SQUARE do return
 	for index in 0..<64 {
 		target := chess.Square(index)
-		move := preview_move(&game.position, selected, target)
-		if !chess.is_pseudo_legal(&game.position, move) do continue
+		marker := board_preview(game, selected, target)
+		if marker == .None do continue
 		screen := raylib.GetWorldToScreen(square_center(target) + raylib.Vector3{0, 0.035, 0}, camera)
-		if chess.is_legal(&game.position, move) && game.outcome == .Playing {
-			raylib.DrawCircleV(screen, 7, raylib.GREEN)
-		} else {
-			for segment in 0..<4 {
-				start := f32(segment) * 90
-				raylib.DrawRing(screen, 7, 9, start, start + 45, 4, raylib.ORANGE)
-			}
-		}
+		draw_move_marker(marker, screen, 7)
 	}
+}
+
+PIECE_GLYPHS :: [7]cstring{"", "P", "N", "B", "R", "Q", "K"}
+BOARD_FILES :: [8]cstring{"a", "b", "c", "d", "e", "f", "g", "h"}
+BOARD_RANKS :: [8]cstring{"1", "2", "3", "4", "5", "6", "7", "8"}
+CAPTURE_REMOVAL_PROGRESS :: f32(0.75)
+
+draw_centered_glyph :: proc(text: cstring, position: raylib.Vector2, size: c.int, color: raylib.Color) {
+	width := measure_ui_text(text, size)
+	draw_ui_text(text, c.int(position.x) - width / 2, c.int(position.y) - size / 2, size, color)
+}
+
+draw_move_marker :: proc(marker: Board_Preview, screen: raylib.Vector2, radius: f32) {
+	switch marker {
+	case .Legal:
+		raylib.DrawCircleV(screen, radius + 1, raylib.BLACK)
+		raylib.DrawCircleV(screen, radius, raylib.GREEN)
+	case .King_Blocked:
+		for segment in 0..<4 {
+			start := f32(segment) * 90
+			raylib.DrawRing(screen, radius - 1, radius + 3, start, start + 45, 4, raylib.BLACK)
+			raylib.DrawRing(screen, radius, radius + 2, start, start + 45, 4, raylib.ORANGE)
+		}
+	case .None:
+	}
+}
+
+board_preview :: proc(game: ^chess.Game, selected, target: chess.Square) -> Board_Preview {
+	if game.outcome != .Playing || !chess.is_valid_square(selected) || !chess.is_valid_square(target) do return .None
+	move := preview_move(&game.position, selected, target)
+	if !chess.is_pseudo_legal(&game.position, move) do return .None
+	return .Legal if chess.is_legal(&game.position, move) else .King_Blocked
+}
+
+animation_is_active :: proc(animation: Animation) -> bool {
+	return animation.duration > 0 && animation.elapsed < animation.duration
+}
+
+animation_progress :: proc(animation: Animation) -> f32 {
+	return clamp(animation.elapsed / animation.duration, 0, 1) if animation_is_active(animation) else 1
+}
+
+animated_mover :: proc(receipt: chess.Receipt, progress: f32) -> chess.Piece {
+	if receipt.move.promotion != .Empty && progress >= CAPTURE_REMOVAL_PROGRESS {
+		return {receipt.move.promotion, receipt.piece.side}
+	}
+	return receipt.piece
 }
 
 preview_move :: proc(position: ^chess.Position, from, to: chess.Square) -> chess.Move {

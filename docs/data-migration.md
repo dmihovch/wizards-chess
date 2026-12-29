@@ -17,9 +17,15 @@ AI credentials are separate from game data. Configure them separately on each ma
 
 ## JSON archive versions
 
+Version 4 adds per-piece voice preferences, versioned starting trust and allegiance snapshots, and confirmed social decisions. A decision refers to the saved move at its recorded ply. Replaying the match reconstructs working trust, directed allegiance, and social evidence. The app projects lifetime changes from remembered matches.
+
+Version 3 adds a local profile ID, roster names, and the progression policy for each new match. A match keeps its index in the profile. The terminal move or draw claim publishes with its result and rating receipt. Pending tactical assessment resumes after restart and attaches its evidence to the existing result. The app rebuilds lifetime counters and evidence links from remembered results and their move histories.
+
+Version 1 and 2 matches keep their chess history, including any pending opponent order. Players can finish an older active match and review its result. Rating and lifetime roster tracking start with games created in version 3.
+
 Version 2 adds the rules, engine preset and opponent policy versions, the opponent's match seed, and its order history. An order stores the zero-based ply before the move, the original and chosen UCI moves, and the piece's response. A final order at the current ply is pending. The app repeats the exchange on reopen and uses the saved chosen move.
 
-The app accepts version 1 JSON archives and writes version 2 on the next successful save or export. Existing moves keep their order. A migrated match starts its opponent order history on the next engine turn and derives its seed from its index in the archive.
+A version 1 match starts its opponent order history on the next engine turn and derives its seed from its index in the archive. Earlier matches continue under their saved policy. The app writes version 4 on the next successful save or export.
 
 ## Earlier development databases
 

@@ -77,7 +77,7 @@ invalid_or_newer_archives_are_rejected :: proc(test: ^testing.T) {
 		testing.expect(test, error == .Invalid_Data, sample)
 		destroy_profile(&profile)
 	}
-	testing.expect(test, os.write_entire_file(path, `{"format":"wizards-chess-profile","version":3,"matches":[]}`) == nil)
+	testing.expect(test, os.write_entire_file(path, `{"format":"wizards-chess-profile","version":5,"matches":[]}`) == nil)
 	newer, version_error := load_profile(path)
 	defer destroy_profile(&newer)
 	testing.expect_value(test, version_error, Error.Unsupported_Version)
@@ -148,6 +148,62 @@ legacy_profile_loads_and_round_trips_with_versioned_orders :: proc(test: ^testin
 	rejected, reject_error := load_profile(path)
 	defer destroy_profile(&rejected)
 	testing.expect_value(test, reject_error, Error.Invalid_Data)
+}
+
+@(test)
+version_two_replays_and_pending_orders_transfer_without_rating_backfill :: proc(test: ^testing.T) {
+	directory, directory_error := os.make_directory_temp("", "wizards-v2-archive-*", context.temp_allocator)
+	if !testing.expect(test, directory_error == nil) do return
+	defer os.remove_all(directory)
+	path, _ := filepath.join({directory, "profile.json"}, context.temp_allocator)
+	legacy := `{"format":"wizards-chess-profile","version":2,"matches":[
+		{"human_side":"white","difficulty":"medium","draw":"none","moves":["f2f3","e7e5","g2g4","d8h4"],
+		 "rules_version":1,"engine_preset_version":1,"opponent_policy_version":1,"opponent_seed":1,"orders":[]},
+		{"human_side":"white","difficulty":"hard","draw":"none","moves":["e2e4"],
+		 "rules_version":1,"engine_preset_version":1,"opponent_policy_version":1,"opponent_seed":2,
+		 "orders":[{"ply":1,"candidate":"e7e5","chosen":"c7c5","response":"refuse"}]}]}`
+	if !testing.expect(test, os.write_entire_file(path, legacy) == nil) do return
+	profile, error := load_profile(path)
+	defer destroy_profile(&profile)
+	if !testing.expect_value(test, error, Error.None) do return
+	if !testing.expect_value(test, save_profile(path, &profile), Error.None) do return
+
+	reopened, reopen_error := load_profile(path)
+	defer destroy_profile(&reopened)
+	if !testing.expect_value(test, reopen_error, Error.None) do return
+	testing.expect(test, reopened.rating == nil && reopened.matches[0].settlement == nil)
+	testing.expect_value(test, reopened.roster[3].games, 0)
+	finished, restored := restore_match(&reopened.matches[0])
+	defer chess.destroy_game(&finished)
+	testing.expect(test, restored)
+	testing.expect_value(test, finished.outcome, chess.Outcome.Black_Mates)
+
+	pending := pending_order(&reopened.matches[1])
+	replacement, _ := chess.parse_uci("c7c5")
+	if testing.expect(test, pending != nil) do testing.expect_value(test, pending.chosen, replacement)
+}
+
+@(test)
+version_three_preserves_rating_and_defaults_new_roster_settings :: proc(test: ^testing.T) {
+	directory, directory_error := os.make_directory_temp("", "wizards-v3-archive-*", context.temp_allocator)
+	if !testing.expect(test, directory_error == nil) do return
+	defer os.remove_all(directory)
+	path, _ := filepath.join({directory, "profile.json"}, context.temp_allocator)
+	legacy := `{"format":"wizards-chess-profile","version":3,"profile_id":47,
+		"piece_names":["","","","Regent","","","","","","","","","","","",""],"matches":[
+		{"human_side":"black","difficulty":"medium","draw":"none","moves":["f2f3","e7e5","g2g4","d8h4"],
+		 "rules_version":1,"engine_preset_version":1,"opponent_policy_version":1,"opponent_seed":1,"orders":[],
+		 "progression":{"memory":"Obliviate","rating_version":1,"roster_version":1,"anchor":120000},
+		 "settlement":{"outcome":"Black_Mates","rating":{"version":1,"before":120000,"after":121600,
+		  "anchor":120000,"score":1},"assessment_pending":false,"tactic":null}}]}`
+	if !testing.expect(test, os.write_entire_file(path, legacy) == nil) do return
+	profile, error := load_profile(path)
+	defer destroy_profile(&profile)
+	if !testing.expect_value(test, error, Error.None) do return
+	testing.expect_value(test, profile.rating.?, i32(121_600))
+	testing.expect_value(test, profile.piece_names[3], "Regent")
+	testing.expect_value(test, profile.piece_voices[3], Piece_Voice.Auto)
+	testing.expect(test, profile.matches[0].social_start == nil && len(profile.matches[0].social_decisions) == 0)
 }
 
 @(private)

@@ -1,6 +1,6 @@
 # Technical contracts
 
-The app uses one desktop process and a local engine worker. The [Gate 0 contracts](gate-0.md) provide reusable Odin types and fixtures. The [v2 archive](../docs/data-migration.md) stores the implemented game state.
+The app uses one desktop process and a local engine worker. The [Gate 0 contracts](gate-0.md) provide reusable Odin types and fixtures. The [v4 archive](../docs/data-migration.md) stores the implemented game state.
 
 ## State ownership
 
@@ -26,6 +26,10 @@ In the desktop authority, a revision consists of the active match generation, co
 - Revision identifies authoritative state. Ply counts committed half-moves. Dialogue, pending orders, and rejected moves do not increase ply.
 - Store the match's pending opponent order and any recorded refusal resolution at the appropriate revision. Resume an incomplete turn from persisted events without choosing a different random outcome. Exclude raw microphone input and provider credentials from save files.
 - Keep save versions separate from opponent, rating, and progression policy versions. Persist results and any related settlement references transactionally. Deduplicate rating and trust writes by match and event identities.
+
+The desktop archive identifies a match by the local profile ID and its append-only match ordinal. The terminal transaction publishes the authoritative chess outcome and rating receipt in the same archive write. A pending tactical proof runs on a separate bounded worker and updates the existing result. Rating receipts are validated in match order. Lifetime statistics are projected from remembered results once per match. Chess facts link to their recorded ply, and the tactical receipt includes the verified alternative when one is required.
+
+New matches freeze their social policy, commander trust, and directed peer scores. A confirmed bargain or override is bound to the live revision and saved with its committed move. Replay checks the offer, legal candidate and substitute against the prior board, then derives the separate trust and allegiance rows. Profile projection reads only remembered results. Draft speech, raw microphone input, and private conversation text stay outside the archive.
 
 ## Shared event examples
 

@@ -53,11 +53,11 @@ update_engine :: proc(app: ^App, elapsed: f32) {
 
 	if order := local_data.pending_order(match); order != nil {
 		if app.opponent_exchange.count == 0 {
-			app.opponent_exchange = opponent_captions(&app.game, order^)
+			app.opponent_exchange = opponent_captions(&app.game, order^, match.orders[:], match.opponent_seed)
 		}
 		exchange := &app.opponent_exchange
 		exchange.elapsed += elapsed
-		if app.captions_hidden || exchange.elapsed >= CAPTION_SECONDS * f32(exchange.count) {
+		if (app.captions_hidden && !voice_presents_exchange(app)) || opponent_line_index(exchange) == exchange.count {
 			if commit_move(app, match_revision(app), .Engine, order.chosen) {
 				exchange^ = {}
 			} else {
@@ -106,7 +106,7 @@ accept_engine_reply :: proc(app: ^App, reply: Engine_Reply) {
 		app.engine_paused = true
 		return
 	}
-	app.opponent_exchange = opponent_captions(&app.game, order)
+	app.opponent_exchange = opponent_captions(&app.game, order, match.orders[:], match.opponent_seed)
 }
 
 @(private)

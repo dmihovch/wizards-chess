@@ -171,7 +171,7 @@ refusal_replays_the_same_commit_after_restart_or_caption_skip :: proc(test: ^tes
 	testing.expect_value(test, len(app.game.moves), 0)
 	if !testing.expect_value(test, local_data.export_profile(pending_path, &app.profile), local_data.Error.None) do return
 
-	for playback in 0..<3 {
+	for playback in 0..<5 {
 		saved, error := local_data.load_profile(pending_path)
 		if !testing.expect_value(test, error, local_data.Error.None) do return
 		game, valid := local_data.restore_match(&saved.matches[0])
@@ -182,13 +182,17 @@ refusal_replays_the_same_commit_after_restart_or_caption_skip :: proc(test: ^tes
 		local_data.destroy_profile(&app.profile)
 		app.profile = saved
 		set_game(&app, game)
-		app.captions_hidden = playback == 2
-		if !app.captions_hidden {
+		app.captions_hidden = playback == 2 || playback == 3
+		app.voice.muted = playback == 1
+		app.voice.profile = .Cloud if playback == 4 else .Local
+		app.voice.speech.device_ready = playback >= 3
+		app.voice.speech.render = proc(job: ^Speech_Job) {} if playback >= 3 else nil
+		if playback != 2 {
 			update_engine(&app, 0)
 			testing.expect_value(test, app.opponent_exchange.count, 5)
 			testing.expect_value(test, len(app.game.moves), 0)
 		}
-		duration := CAPTION_SECONDS * f32(app.opponent_exchange.count)
+		duration := opponent_exchange_duration(&app.opponent_exchange)
 		if playback == 0 {
 			app.profile_path, _ = os.join_path({folder, "missing", "profile.json"}, context.temp_allocator)
 			update_engine(&app, duration)
@@ -199,7 +203,7 @@ refusal_replays_the_same_commit_after_restart_or_caption_skip :: proc(test: ^tes
 			app.engine_paused = false
 		}
 		if playback == 1 do app.opponent_exchange.elapsed = duration
-		update_engine(&app, duration if playback == 0 else 0)
+		update_engine(&app, duration if playback == 0 || playback >= 3 else 0)
 		if !testing.expect_value(test, len(app.game.moves), 1) do return
 		testing.expect_value(test, app.game.moves[0].move, order.chosen)
 		testing.expect_value(test, current_match(&app).orders[0], order)

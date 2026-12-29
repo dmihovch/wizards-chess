@@ -16,6 +16,16 @@ new_rating = player_rating + K * (score - expected)
 
 In a fixture with a player at 1600, an engine anchor at 1400, and K of 32, the expectation is approximately 0.760. A win adds approximately 7.7 rating points before display rounding. [FIDE rating regulations for comparison](https://handbook.fide.com/chapter/B022024)
 
+### Desktop prototype
+
+The personal rating starts at 1200 with K of 32. Version 1 uses provisional anchors of 650 on Easy, 1200 on Medium, and 1500 on Hard. Rating receipts store hundredths of a point, the fixed anchor, and the score used in the calculation.
+
+Each adjacent pair played 24 games across 12 seeded four-ply openings with colors swapped. Openings sampled uniformly from legal moves with Odin's default generator initialized with seeds 1 through 12. Both sides used the built-in node cap and opponent policy version 1. The turn policy used `4099 * opening_seed + 8191 * side` as its match seed, with White as 0 and Black as 1. Medium scored 23 wins and one draw against Easy. Hard scored 19 wins, two losses, and three draws against Medium.
+
+The prototype adds half a point and one game to each sample before converting the score to an Elo difference. The rounded differences set the anchor spacing around Medium. An absolute rating scale requires games against a reference pool.
+
+Reproduce the 96-game comparison with `odin run tools/calibrate -o:speed`. Across the 48 policy-enabled games, 383 of 2,927 orders drew a refusal and 164 were replaced. With refusal policy disabled, Medium scored 20 wins and four draws against Easy. Hard scored 18 wins, one loss, and five draws against Medium.
+
 ## Settlement
 
 - Use the final result from the local match authority. A canceled game, interrupted search, or unavailable engine produces no rating receipt until the game reaches an adjudicated result.

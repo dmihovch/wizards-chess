@@ -6,6 +6,10 @@ The client uses Odin with Raylib. The scene is 3D with an angled orthographic ca
 
 The native client loads the supplied low-poly GLB models from `assets/` and fits their bounds to the tiles. Labelled primitives appear when a model is missing or fails validation. Some bundled Raylib builds skip embedded JPEG albedo. In that case dark pieces use a solid tint. Test PNG albedo on the owner's next export. The default camera faces the player's seat. Right drag rotates, the wheel zooms, and **R** resets the camera. The pointer ray intersects the board plane. Movement and capture playback derives from confirmed history, including the separate victim square for en passant.
 
+The playtest has a flat coordinate grid in Play and Match review. Arrow keys move the logical square focus. Enter or Space selects a square or confirms a displayed move. **I** inspects a friendly piece on either turn. **R** or manual orbit exits inspection. **Reduce motion**, **Close-ups**, and **Skip animation** change presentation while the board follows committed receipts.
+
+The desktop interface uses the bundled Almendra Bold face for controls, captions, and board labels. The window and panel backgrounds use a light gray.
+
 ## Playtest behavior
 
 - Compare angled orthographic and mild perspective views with the same positions. Verify square readability, depth occlusion, silhouette recognition, and promotion controls with the human playing either color.

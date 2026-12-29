@@ -16,6 +16,10 @@ Choose a difficulty and color, then select **New game**. The app saves each comm
 
 The opposing commander can insist or choose a different legal move after a refusal. **Skip dialogue** advances to the recorded move. Use **Captions on** to turn the captions off.
 
+Choose **Remember pieces** or **Obliviate** before starting a game. Both choices save the result and update your personal rating. **My Pieces** shows lifetime stats and links to the moves behind them. **Match review** opens the game history and rating receipts.
+
+Choose a piece and a legal destination, then confirm the order. An objection can give you **Insist** or a bargain that names another piece. Use **Inspect piece** and **Talk to piece** to ask about a concern or encourage a piece. **Flat board** enables a coordinate grid, and arrow keys move board focus in either view. Open **Voice** for speech, captions, and an optional microphone or transcript test. The [playtest guide](development/gate-3-playtest.docx) starts with a first game and includes repeatable positions.
+
 ## Run on Windows
 
 Install Odin with its Raylib bindings and the Windows SDK. Launch the app from the repository root in PowerShell.
@@ -28,7 +32,7 @@ Use `odin build .` to produce the `.exe` in the repository root.
 
 ## Transfer your saves
 
-Open **Save data**, enter a path for the archive, and choose **Export**. Copy the JSON file to the other machine. Open **Save data** there, enter the file's path, and choose **Import**. Confirm **Replace local data**. The app backs up an existing local profile before replacing it. An export includes the current game, earlier games, and their move and opponent order histories. [Local saves and archives](docs/data-migration.md)
+Open **Save data**, enter a path for the archive, and choose **Export**. Copy the JSON file to the other machine. Open **Save data** there, enter the file's path, and choose **Import**. Confirm **Replace local data**. The app backs up an existing local profile before replacing it. An export includes the current game, earlier games, the local roster, and rating receipts. [Local saves and archives](docs/data-migration.md)
 
 ## Checks
 
@@ -51,6 +55,7 @@ odin check . -target:windows_amd64 -warnings-as-errors
 | [Local saves and archives](docs/data-migration.md) | Save location, export and import, and older files |
 | [Chess rules](docs/chess-rules.md) | Legality, previews, and results |
 | [Game design](docs/game-design.md) | Product behavior and inspiration |
+| [Gate 3 playtest guide](development/gate-3-playtest.docx) | First game, repeatable scenarios, and evaluation checklist |
 | [Book research](docs/book-research.md) | First-book chess scene and later references |
 | [Dialogue and voice](docs/dialogue-and-voice.md) | Optional provider contracts and owner recording workflow |
 | [Deployment](docs/deployment.md) | Desktop build and packaging |

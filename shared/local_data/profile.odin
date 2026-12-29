@@ -6,6 +6,7 @@ import "../match_contract"
 Difficulty :: enum u8 { Easy, Medium, Hard }
 RULES_VERSION :: match_contract.Policy_Version(1)
 ENGINE_PRESET_VERSION :: match_contract.Policy_Version(1)
+Piece_Voice :: enum u8 { Auto, Low, High }
 
 Match :: struct {
 	human_side: chess.Side,
@@ -16,10 +17,17 @@ Match :: struct {
 	// Orders are strictly increasing by ply. The final order can await its move commit.
 	orders: [dynamic]match_contract.Opponent_Order,
 	draw: chess.Outcome,
+	progression: Maybe(Progression_Setup),
+	settlement: Maybe(Settlement),
+	social_start: Maybe(Social_Baseline),
+	social_decisions: [dynamic]Social_Decision,
+	// Derived only from settled remembered games. The archive stores decisions and the move log.
+	social_summary: ^Social_Summary,
 }
 
-new_match :: proc(side: chess.Side, difficulty: Difficulty, seed: u64) -> Match {
-	return {
+new_match :: proc(side: chess.Side, difficulty: Difficulty, seed: u64,
+                  memory: match_contract.Memory_Policy = .Unselected) -> Match {
+	match := Match{
 		human_side = side,
 		difficulty = difficulty,
 		rules_version = RULES_VERSION,
@@ -27,6 +35,11 @@ new_match :: proc(side: chess.Side, difficulty: Difficulty, seed: u64) -> Match 
 		opponent_policy_version = match_contract.OPPONENT_POLICY_VERSION,
 		opponent_seed = seed,
 	}
+	if memory != .Unselected {
+		match.progression = Progression_Setup{memory, match_contract.PERSONAL_RATING_VERSION, ROSTER_POLICY_VERSION,
+			preset_rating_anchor(difficulty)}
+	}
+	return match
 }
 
 pending_order :: proc(match: ^Match) -> ^match_contract.Opponent_Order {
@@ -36,8 +49,14 @@ pending_order :: proc(match: ^Match) -> ^match_contract.Opponent_Order {
 }
 
 Profile :: struct {
+	id: u64,
 	// The last entry is the active match. Earlier entries retain the local history.
 	matches: [dynamic]Match,
+	rating: Maybe(i32),
+	roster: [ROSTER_SIZE]Piece_Progress,
+	piece_names: [ROSTER_SIZE]string,
+	piece_voices: [ROSTER_SIZE]Piece_Voice,
+	allegiance: [ROSTER_SIZE][ROSTER_SIZE]Maybe(u8),
 }
 
 Error :: enum {
@@ -54,8 +73,11 @@ destroy_profile :: proc(profile: ^Profile) {
 	for &match in profile.matches {
 		delete(match.moves)
 		delete(match.orders)
+		delete(match.social_decisions)
+		free(match.social_summary)
 	}
 	delete(profile.matches)
+	for name in profile.piece_names do delete(name)
 	profile^ = {}
 }
 
@@ -82,7 +104,8 @@ restore_match :: proc(match: ^Match) -> (chess.Game, bool) {
 		}
 		if ply == len(match.moves) {
 			if order_index == len(match.orders) &&
-			   (match.draw == .Playing || chess.claim_draw(&game, match.draw)) {
+			   (match.draw == .Playing || chess.claim_draw(&game, match.draw)) &&
+			   valid_social_history(match, &game) {
 				return game, true
 			}
 			break

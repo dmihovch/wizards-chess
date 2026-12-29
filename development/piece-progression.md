@@ -54,6 +54,12 @@ The calibration profile owns weights, thresholds, caps, maximum causal horizon, 
 
 Use separate factual and scored layers. Apply per-match factual counters on committed changes and roll up eligible completed games once. Apply tactical trust only when evidence is ready. Show a piece's trust evidence and match link on the roster. Record result eligibility at match start, then derive completion eligibility from adjudicated result. Personal rating settles independently of roster progression. Before rollout, playtest caps and rematches so repeated short games or arranged trades cannot inflate progression without the expected effort.
 
+### Desktop prototype
+
+The roster has 16 role and file slots shared across both colors. The review projects moves, captures, and times captured from the committed move log. Each event keeps its match and ply as a review link. Capture counts carry no trust weight.
+
+The first tactical policy records a human-delivered checkmate as a good move. It records a blunder when the previous human move allowed the actual checkmate and the bounded evaluator supplies a verified legal alternative that prevents mate on the next ply. Other moves remain unassessed. The rules proof and counterfactual stay with the result. Trust starts at 50, gains two points for the verified good move, and loses three for the verified blunder.
+
 ## Obliviate and roster visibility
 
 The human can choose **Obliviate** before the match. Their pieces can still converse, bargain, and react in the working match state. Afterward their roster skips all lifetime piece statistics, commander trust changes, learned personality, and peer allegiance changes from that match. The match history and any eligible personal rating update are saved. Freeze the choice before play and enforce it in every progression consumer, including late move assessments.

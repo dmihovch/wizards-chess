@@ -257,6 +257,13 @@ is_legal :: proc(position: ^Position, move: Move) -> bool {
 	return !is_in_check(&next, side)
 }
 
+preview_position :: proc(position: ^Position, move: Move) -> (Position, bool) {
+	if !is_legal(position, move) do return {}, false
+	next := position^
+	apply_unchecked(&next, move)
+	return next, true
+}
+
 Move_Cursor :: struct {
 	pair, promotion: int,
 }

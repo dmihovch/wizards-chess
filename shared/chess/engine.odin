@@ -16,6 +16,22 @@ engine_move :: proc(position: ^Position, depth: int) -> (Move, bool) {
 	return best, true
 }
 
+// A legal alternative is safe here if no reply can deliver immediate checkmate.
+avoids_mate_in_one :: proc(position: ^Position, alternative: Move) -> bool {
+	if !is_legal(position, alternative) do return false
+	next := position^
+	apply_unchecked(&next, alternative)
+	cursor: Move_Cursor
+	for reply, found := next_legal_move(&next, &cursor); found; reply, found = next_legal_move(&next, &cursor) {
+		after_reply := next
+		apply_unchecked(&after_reply, reply)
+		if is_in_check(&after_reply, after_reply.turn) {
+			if _, has_escape := first_legal_move(&after_reply); !has_escape do return false
+		}
+	}
+	return true
+}
+
 @(private)
 engine_search :: proc(position: ^Position, depth, ply, alpha, beta: int, remaining: ^int) -> (int, Move, bool) {
 	if remaining^ <= 0 do return 0, {}, false
